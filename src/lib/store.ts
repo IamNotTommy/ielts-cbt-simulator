@@ -197,7 +197,7 @@ export const tk = (testId: string, what: string) => `ielts15-${testId}-${what}`;
 
 /* ---- 做题会话配置（模式 + 计时） ---- */
 export interface SessionConfig {
-  scope: 'passage' | 'reading' | 'writing' | 'listening' | 'lsection' | 'full';
+  scope: 'passage' | 'reading' | 'writing' | 'listening' | 'lsection' | 'listeningReading' | 'full';
   passageIdx: number;      // scope=passage 时生效
   minutes: number;         // 阅读（或单篇）分钟数
   writingMinutes: number;  // 写作分钟数

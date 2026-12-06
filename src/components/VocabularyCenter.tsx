@@ -11,6 +11,7 @@ import {
 import type { LearningData } from '../lib/learningStore';
 import { loadLearningData, updateLearningData } from '../lib/learningStore';
 import FlashcardDeck from './FlashcardDeck';
+import { useI18n } from '../lib/i18n';
 
 interface Props {
   tests: StoredTest[];
@@ -20,19 +21,16 @@ interface Props {
   onJumpReading: (t: StoredTest, passageIdx: number, noteId: string) => void;
   onJumpListening: (t: StoredTest, sectionIdx: number) => void;
   onChanged?: () => void;
+  embedded?: boolean;
 }
 
 type Tab = 'today' | 'free' | 'all';
 type Filter = 'all' | 'word' | 'sentence' | 'reading' | 'listening';
 
-const sourceText = (it: VocabularyItem) => [
-  it.reading ? `精读：${it.reading.testName} · Passage ${it.reading.passageIdx + 1}` : '',
-  it.listening ? `精听：${it.listening.testName} · Section ${it.listening.section}` : '',
-].filter(Boolean).join('；');
-
 const DAY = 86400000;
 
 export default function VocabularyCenter(p: Props) {
+  const { t: tr, language } = useI18n();
   const [items, setItems] = useState<VocabularyItem[] | null>(null);
   const [data, setData] = useState<LearningData>(loadLearningData);
   const [tab, setTab] = useState<Tab>(p.initialTab ?? 'today');
@@ -46,6 +44,10 @@ export default function VocabularyCenter(p: Props) {
     done: { again: number; hard: number; good: number };
   } | null>(null);
   const [now, setNow] = useState(Date.now());
+  const sourceText = (it: VocabularyItem) => [
+    it.reading ? `${tr('精读', 'Reading')}: ${it.reading.testName} · Passage ${it.reading.passageIdx + 1}` : '',
+    it.listening ? `${tr('精听', 'Listening')}: ${it.listening.testName} · Section ${it.listening.section}` : '',
+  ].filter(Boolean).join(language === 'zh' ? '；' : ' · ');
 
   useEffect(() => {
     let alive = true;
@@ -159,57 +161,71 @@ export default function VocabularyCenter(p: Props) {
     });
   };
 
-  const wrapClass = 'vc-wrap';
+  const wrapClass = p.embedded ? 'vc-wrap gm-embedded' : 'vc-wrap';
 
   return (
     <div className={wrapClass}>
-      <header className="iv-top">
-        <button className="iv-back" onClick={p.onClose}>← 返回</button>
-        <div className="iv-title">
-          <b>词汇复习</b>
-          <span>{items ? `${items.filter(i => i.kind === 'word').length} 个单词 · ${items.filter(i => i.kind === 'sentence').length} 个句子` : '载入中…'}</span>
+      {p.embedded ? (
+        <div className="gm-subhead">
+          <div>
+            <h2>{tr('词汇复习', 'Vocabulary review')}</h2>
+            <p>{items ? tr('{words} 个单词 · {sentences} 个句子', '{words} words · {sentences} sentences', { words: items.filter(i => i.kind === 'word').length, sentences: items.filter(i => i.kind === 'sentence').length }) : tr('载入中…', 'Loading…')}</p>
+          </div>
+          <div className="iv-wb-tabs" role="tablist" aria-label={tr('词汇中心页签', 'Vocabulary tabs')}>
+            <button role="tab" aria-selected={tab === 'today'} className={tab === 'today' ? 'on' : ''} onClick={() => setTab('today')}>{tr('今日复习', 'Today')}</button>
+            <button role="tab" aria-selected={tab === 'free'} className={tab === 'free' ? 'on' : ''} onClick={() => { setTab('free'); setSession(null); }}>{tr('自由翻卡', 'Free review')}</button>
+            <button role="tab" aria-selected={tab === 'all'} className={tab === 'all' ? 'on' : ''} onClick={() => { setTab('all'); setSession(null); }}>{tr('全部词句', 'All entries')}</button>
+          </div>
         </div>
-        <div className="iv-wb-tabs" role="tablist" aria-label="词汇中心页签">
-          <button role="tab" aria-selected={tab === 'today'} className={tab === 'today' ? 'on' : ''} onClick={() => setTab('today')}>今日复习</button>
-          <button role="tab" aria-selected={tab === 'free'} className={tab === 'free' ? 'on' : ''} onClick={() => { setTab('free'); setSession(null); }}>自由翻卡</button>
-          <button role="tab" aria-selected={tab === 'all'} className={tab === 'all' ? 'on' : ''} onClick={() => { setTab('all'); setSession(null); }}>全部词句</button>
-        </div>
-      </header>
+      ) : (
+        <header className="iv-top">
+          <button className="iv-back" onClick={p.onClose}>← {tr('返回', 'Back')}</button>
+          <div className="iv-title">
+            <b>{tr('词汇复习', 'Vocabulary review')}</b>
+            <span>{items ? tr('{words} 个单词 · {sentences} 个句子', '{words} words · {sentences} sentences', { words: items.filter(i => i.kind === 'word').length, sentences: items.filter(i => i.kind === 'sentence').length }) : tr('载入中…', 'Loading…')}</span>
+          </div>
+          <div className="iv-wb-tabs" role="tablist" aria-label={tr('词汇中心页签', 'Vocabulary tabs')}>
+            <button role="tab" aria-selected={tab === 'today'} className={tab === 'today' ? 'on' : ''} onClick={() => setTab('today')}>{tr('今日复习', 'Today')}</button>
+            <button role="tab" aria-selected={tab === 'free'} className={tab === 'free' ? 'on' : ''} onClick={() => { setTab('free'); setSession(null); }}>{tr('自由翻卡', 'Free review')}</button>
+            <button role="tab" aria-selected={tab === 'all'} className={tab === 'all' ? 'on' : ''} onClick={() => { setTab('all'); setSession(null); }}>{tr('全部词句', 'All entries')}</button>
+          </div>
+        </header>
+      )}
 
       {missingEntry && (
-        <p className="vc-missing" role="status">该词条已移除（可能来自已删除的精读/精听记录）。</p>
+        <p className="vc-missing" role="status">{tr('该词条已移除（可能来自已删除的精读/精听记录）。', 'This entry was removed, possibly with its reading or listening record.')}</p>
       )}
 
       {items === null ? (
-        <div className="iv-wb-empty">载入词汇…</div>
+        <div className="iv-wb-empty">{tr('载入词汇…', 'Loading vocabulary…')}</div>
       ) : tab === 'today' ? (
         session ? (
           session.queue.length === 0 || session.idx >= session.queue.length ? (
             <div className="vc-done">
-              <h3>本轮完成</h3>
+              <h3>{tr('本轮完成', 'Round complete')}</h3>
               <div className="vc-done-stats">
-                <div><b>{session.done.again}</b><span>不认识</span></div>
-                <div><b>{session.done.hard}</b><span>模糊</span></div>
-                <div><b>{session.done.good}</b><span>认识</span></div>
+                <div><b>{session.done.again}</b><span>{tr('不认识', 'Again')}</span></div>
+                <div><b>{session.done.hard}</b><span>{tr('模糊', 'Hard')}</span></div>
+                <div><b>{session.done.good}</b><span>{tr('认识', 'Good')}</span></div>
               </div>
               <p>
                 {(() => {
                   const t = Date.now();
                   const within1 = data.vocabularyProgress.filter(x => !x.suspended && x.dueAt > t && x.dueAt <= t + DAY).length;
                   const within2 = data.vocabularyProgress.filter(x => !x.suspended && x.dueAt > t + DAY && x.dueAt <= t + 2 * DAY).length;
-                  return `明天到期 ${within1} 个，两天内再到期 ${within2} 个。`;
+                  return tr('明天到期 {within1} 个，两天内再到期 {within2} 个。', '{within1} due tomorrow, and another {within2} due within two days.', { within1, within2 });
                 })()}
               </p>
-              <button className="as-primary" onClick={() => { setSession(null); setNow(Date.now()); }}>回到今日复习</button>
+              <button className="as-primary" onClick={() => { setSession(null); setNow(Date.now()); }}>{tr('回到今日复习', 'Back to today’s review')}</button>
             </div>
           ) : (() => {
             const cur = session.queue[session.idx];
             return (
               <div className="vc-session">
                 <div className="vc-session-head">
-                  <span>本次 {session.idx + 1}/{session.queue.length}</span>
-                  <span>不认识 {session.done.again} · 模糊 {session.done.hard} · 认识 {session.done.good}</span>
-                  <button className="link-btn" onClick={() => setSession(null)}>结束本轮</button>
+                  <span>{tr('本次 {current}/{total}', 'This round {current}/{total}', { current: session.idx + 1, total: session.queue.length })}</span>
+                  <span>{tr('不认识 {again} · 模糊 {hard} · 认识 {good}', 'Again {again} · Hard {hard} · Good {good}', session.done)}</span>
+                  <button className="link-btn" onClick={() => setSession(null)}>{tr('结束本轮', 'End round')}</button>
                 </div>
                 <FlashcardDeck
                   entries={[{
@@ -225,7 +241,7 @@ export default function VocabularyCenter(p: Props) {
                   }]}
                   className="fc-full"
                   reviewMode
-                  label={`本次 ${session.idx + 1} / ${session.queue.length}`}
+                  label={tr('本次 {current} / {total}', 'This round {current} / {total}', { current: session.idx + 1, total: session.queue.length })}
                   onRate={(_e, r) => rate(cur, r)}
                 />
               </div>
@@ -234,33 +250,33 @@ export default function VocabularyCenter(p: Props) {
         ) : (
           <div className="vc-today">
             <div className="vc-stats">
-              <div><b>{counts?.due ?? 0}</b><span>今日到期</span></div>
-              <div><b>{Math.min(counts?.fresh ?? 0, 10)}</b><span>新词（最多 10）</span></div>
-              <div><b>{data.vocabularyProgress.filter(x => x.suspended).length}</b><span>已暂停</span></div>
+              <div><b>{counts?.due ?? 0}</b><span>{tr('今日到期', 'Due today')}</span></div>
+              <div><b>{Math.min(counts?.fresh ?? 0, 10)}</b><span>{tr('新词（最多 10）', 'New (up to 10)')}</span></div>
+              <div><b>{data.vocabularyProgress.filter(x => x.suspended).length}</b><span>{tr('已暂停', 'Paused')}</span></div>
             </div>
             {(counts?.queueLength ?? 0) === 0 ? (
               <div className="iv-wb-empty">
-                今天没有到期的单词。可以去「全部词句」查看下次到期时间，或先做一套题积累词汇。
+                {tr('今天没有到期的单词。可以去「全部词句」查看下次到期时间，或先做一套题积累词汇。', 'No words are due today. Check upcoming due dates in All entries, or practise a test to build your vocabulary.')}
               </div>
             ) : (
               <>
                 <button className="as-primary" onClick={startReview}>
-                  开始复习（{counts?.queueLength} 张）
+                  {tr('开始复习（{count} 张）', 'Start review ({count} cards)', { count: counts?.queueLength ?? 0 })}
                 </button>
                 {(counts?.overflow ?? 0) > 0 && (
-                  <p className="vc-hint">今日还有 {counts!.overflow} 个，完成本轮后可继续。</p>
+                  <p className="vc-hint">{tr('今日还有 {count} 个，完成本轮后可继续。', '{count} more today; continue after this round.', { count: counts!.overflow })}</p>
                 )}
-                <p className="vc-hint">间隔：3 → 7 → 14 → 30 → 60 → 120 → 180 天；「不认识」会在本轮稍后重现，最多 3 次。</p>
+                <p className="vc-hint">{tr('间隔：3 → 7 → 14 → 30 → 60 → 120 → 180 天；「不认识」会在本轮稍后重现，最多 3 次。', 'Intervals: 3 → 7 → 14 → 30 → 60 → 120 → 180 days. “Again” repeats later in this round, up to 3 times.')}</p>
               </>
             )}
           </div>
         )
       ) : tab === 'free' ? (
         <div className="vc-free">
-          <div className="iv-wb-filter" role="group" aria-label="翻卡筛选">
+          <div className="iv-wb-filter" role="group" aria-label={tr('翻卡筛选', 'Filter flashcards')}>
             {(['all', 'word', 'sentence'] as const).map(f => (
               <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>
-                {f === 'all' ? '全部' : f === 'word' ? '单词' : '句子'}
+                {f === 'all' ? tr('全部', 'All') : f === 'word' ? tr('单词', 'Words') : tr('句子', 'Sentences')}
               </button>
             ))}
           </div>
@@ -268,21 +284,21 @@ export default function VocabularyCenter(p: Props) {
             entries={freeItems}
             className="fc-full"
             onDetail={e => setDetail(items.find(i => i.key === e.id) ?? null)}
-            emptyText="还没有词条。精读划词或精听加入生词后，这里就会出现。"
+            emptyText={tr('还没有词条。精读划词或精听加入生词后，这里就会出现。', 'No entries yet. Highlight vocabulary during reading or add words during listening to see them here.')}
           />
-          <p className="affil-note">自由翻卡只浏览，不会改变复习进度和到期时间。</p>
+          <p className="affil-note">{tr('自由翻卡只浏览，不会改变复习进度和到期时间。', 'Free review is browse-only and does not change progress or due dates.')}</p>
         </div>
       ) : (
         <div className="vc-all">
-          <div className="iv-wb-filter" role="group" aria-label="词条筛选">
+          <div className="iv-wb-filter" role="group" aria-label={tr('词条筛选', 'Filter entries')}>
             {(['all', 'word', 'sentence', 'reading', 'listening'] as const).map(f => (
               <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>
-                {f === 'all' ? '全部' : f === 'word' ? '单词' : f === 'sentence' ? '句子' : f === 'reading' ? '精读来源' : '精听来源'}
+                {f === 'all' ? tr('全部', 'All') : f === 'word' ? tr('单词', 'Words') : f === 'sentence' ? tr('句子', 'Sentences') : f === 'reading' ? tr('精读来源', 'From reading') : tr('精听来源', 'From listening')}
               </button>
             ))}
           </div>
           {allItems.length === 0 ? (
-            <div className="iv-wb-empty">没有符合条件的词条。</div>
+            <div className="iv-wb-empty">{tr('没有符合条件的词条。', 'No entries match this filter.')}</div>
           ) : (
             <div className="iv-wb-list">
               {allItems.map(it => {
@@ -290,25 +306,25 @@ export default function VocabularyCenter(p: Props) {
                 return (
                   <div className="vc-row" key={it.key}>
                     <button className="vc-row-main" onClick={() => setDetail(it)}>
-                      <span className={`iv-chip ${it.kind}`}>{it.kind === 'word' ? '单词' : '句子'}</span>
+                      <span className={`iv-chip ${it.kind}`}>{it.kind === 'word' ? tr('单词', 'Word') : tr('句子', 'Sentence')}</span>
                       <span className="iv-wb-row-text">{it.text}</span>
-                      <small>{sourceText(it) || '来源未知'}</small>
+                      <small>{sourceText(it) || tr('来源未知', 'Unknown source')}</small>
                     </button>
                     <div className="vc-row-side">
                       {it.kind === 'word' && (
                         <>
-                          <span className="vc-due">{dueLabel(pr, now)}</span>
-                          {pr?.lastRating && <span className="vc-last">上次：{ratingLabel(pr.lastRating)}</span>}
+                          <span className="vc-due">{dueLabel(pr, now, language)}</span>
+                          {pr?.lastRating && <span className="vc-last">{tr('上次：{rating}', 'Last: {rating}', { rating: ratingLabel(pr.lastRating, language) })}</span>}
                           <button className="link-btn" onClick={() => toggleSuspend(it)}>
-                            {pr?.suspended ? '恢复复习' : '暂停复习'}
+                            {pr?.suspended ? tr('恢复复习', 'Resume review') : tr('暂停复习', 'Pause review')}
                           </button>
                         </>
                       )}
                       {it.reading && (
-                        <button className="link-btn" onClick={() => jumpReading(it)}>精读原文</button>
+                        <button className="link-btn" onClick={() => jumpReading(it)}>{tr('精读原文', 'Reading text')}</button>
                       )}
                       {it.listening && (
-                        <button className="link-btn" onClick={() => jumpListening(it)}>精听篇目</button>
+                        <button className="link-btn" onClick={() => jumpListening(it)}>{tr('精听篇目', 'Listening section')}</button>
                       )}
                     </div>
                   </div>
@@ -325,13 +341,13 @@ export default function VocabularyCenter(p: Props) {
             className={`iv-wb-detail ${detail.kind}`}
             role="dialog"
             aria-modal="true"
-            aria-label={`${detail.text} 词条详情`}
+            aria-label={tr('{text} 词条详情', '{text} entry details', { text: detail.text })}
             onClick={e => e.stopPropagation()}
           >
             <div className="iv-wb-detail-head">
-              <span className={`iv-chip ${detail.kind}`}>{detail.kind === 'word' ? '单词' : '句子'}</span>
+              <span className={`iv-chip ${detail.kind}`}>{detail.kind === 'word' ? tr('单词', 'Word') : tr('句子', 'Sentence')}</span>
               <b className="iv-wb-detail-text">{detail.text}</b>
-              <button className="iv-x" aria-label="关闭词条详情" onClick={() => setDetail(null)}>✕</button>
+              <button className="iv-x" aria-label={tr('关闭词条详情', 'Close entry details')} onClick={() => setDetail(null)}>✕</button>
             </div>
             {(detail.phonetic || detail.gloss) && (
               <p className="iv-wb-lex">{[detail.phonetic, detail.gloss].filter(Boolean).join(' · ')}</p>
@@ -339,32 +355,35 @@ export default function VocabularyCenter(p: Props) {
             {detail.note && <div className="iv-wb-note">{detail.note}</div>}
             {detail.sentence && <p className="iv-wb-sent">{detail.sentence}</p>}
             {detail.context && <p className="iv-wb-ctx">{detail.context}</p>}
-            <div className="iv-wb-src">出处：{sourceText(detail) || '未知'}</div>
+            <div className="iv-wb-src">{tr('出处：{source}', 'Source: {source}', { source: sourceText(detail) || tr('未知', 'Unknown') })}</div>
             {detail.kind === 'word' && (
               <div className="iv-wb-src">
                 {(() => {
                   const pr = pmap.get(detail.key);
                   return pr
-                    ? `${dueLabel(pr, now)} · 复习 ${pr.reps} 次 · 遗忘 ${pr.lapses} 次${pr.suspended ? ' · 已暂停' : ''}`
-                    : '新词，还没有复习记录';
+                    ? tr('{due} · 复习 {reps} 次 · 遗忘 {lapses} 次{suspended}', '{due} · {reps} reviews · {lapses} lapses{suspended}', {
+                      due: dueLabel(pr, now, language), reps: pr.reps, lapses: pr.lapses,
+                      suspended: pr.suspended ? tr(' · 已暂停', ' · Paused') : '',
+                    })
+                    : tr('新词，还没有复习记录', 'New word; no review history yet');
                 })()}
               </div>
             )}
             <div className="iv-wb-detail-ops">
               {detail.reading && (
-                <button className="iv-btn" onClick={() => { jumpReading(detail); setDetail(null); }}>跳回精读原文</button>
+                <button className="iv-btn" onClick={() => { jumpReading(detail); setDetail(null); }}>{tr('跳回精读原文', 'Back to reading text')}</button>
               )}
               {detail.listening && (
-                <button className="iv-btn" onClick={() => { jumpListening(detail); setDetail(null); }}>跳回精听篇目</button>
+                <button className="iv-btn" onClick={() => { jumpListening(detail); setDetail(null); }}>{tr('跳回精听篇目', 'Back to listening section')}</button>
               )}
-              <button className="iv-btn plain" onClick={() => setDetail(null)}>关闭</button>
+              <button className="iv-btn plain" onClick={() => setDetail(null)}>{tr('关闭', 'Close')}</button>
             </div>
           </div>
         </div>
       )}
 
       <p className="affil-note">
-        同词来自精读与精听时只生成一个复习单位，两个来源都可以跳转。
+        {tr('同词来自精读与精听时只生成一个复习单位，两个来源都可以跳转。', 'A word found in both reading and listening creates one review item, with links to both sources.')}
       </p>
     </div>
   );

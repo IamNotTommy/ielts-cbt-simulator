@@ -8,7 +8,8 @@ import { gradeReading } from '../lib/scoring';
 import { loadAudio } from '../lib/media';
 import QuestionGroups from './QuestionGroups';
 import type { ReviewCause, ReviewItem } from '../lib/review';
-import { REVIEW_CAUSES, REVIEW_TYPE_LABEL, addReviewAttempt, setReviewCause, setReviewStatus, skillLabel } from '../lib/review';
+import { REVIEW_CAUSES, addReviewAttempt, causeLabel, reviewTypeLabel, setReviewCause, setReviewStatus, skillLabel } from '../lib/review';
+import { useI18n } from '../lib/i18n';
 
 interface Props {
   item: ReviewItem;
@@ -61,6 +62,7 @@ export function reviewGroupKey(test: StoredTest, item: ReviewItem): string {
 }
 
 export default function ReviewQuestionView(p: Props) {
+  const { t: tr, language } = useI18n();
   const { item, test, sessionItems } = p;
   const located = useMemo(() => locate(test, item), [test, item]);
   const groupKey = located ? `${located.passageIdx}:${located.group.questions[0]?.no}` : '';
@@ -140,7 +142,7 @@ export default function ReviewQuestionView(p: Props) {
 
   const mark = (id: string, status: 'learning' | 'mastered') => {
     setReviewStatus(id, status, cause);
-    setStatusMsg(status === 'mastered' ? '已标记掌握' : '已加入仍需复习');
+    setStatusMsg(status === 'mastered' ? tr('已标记掌握', 'Marked as mastered') : tr('已加入仍需复习', 'Added to still learning'));
     p.onChanged();
   };
 
@@ -156,14 +158,14 @@ export default function ReviewQuestionView(p: Props) {
     return (
       <div className="rv-view">
         <header className="rv-top">
-          <button className="iv-back" onClick={p.onClose}>← 返回复盘</button>
-          <div className="iv-title"><b>题目不可用</b><span>{item.testName}</span></div>
+          <button className="iv-back" onClick={p.onClose}>← {tr('返回复盘', 'Back to review')}</button>
+          <div className="iv-title"><b>{tr('题目不可用', 'Question unavailable')}</b><span>{item.testName}</span></div>
         </header>
         <div className="rv-missing">
-          <p>题包内容已变化或已被删除，找不到 {skillLabel(item.skill)} Q{item.no}。</p>
-          <p>可以返回列表把它标记为已掌握或删除。</p>
+          <p>{tr('题包内容已变化或已被删除，找不到 {skill} Q{no}。', 'The test pack changed or was deleted. {skill} Q{no} cannot be found.', { skill: skillLabel(item.skill, language), no: item.no })}</p>
+          <p>{tr('可以返回列表把它标记为已掌握或删除。', 'Return to the list to mark it as mastered or delete it.')}</p>
           <button className="as-secondary" onClick={() => { setReviewStatus(item.id, 'mastered'); p.onChanged(); p.onClose(); }}>
-            标记已掌握
+            {tr('标记已掌握', 'Mark as mastered')}
           </button>
         </div>
       </div>
@@ -176,20 +178,20 @@ export default function ReviewQuestionView(p: Props) {
   return (
     <div className="rv-view">
       <header className="rv-top">
-        <button className="iv-back" onClick={p.onClose}>← 返回复盘</button>
+        <button className="iv-back" onClick={p.onClose}>← {tr('返回复盘', 'Back to review')}</button>
         <div className="iv-title">
-          <b>{skillLabel(item.skill)} · Q{item.no}</b>
-          <span>{item.testName} · 本次 {p.index + 1}/{p.total}</span>
+          <b>{skillLabel(item.skill, language)} · Q{item.no}</b>
+          <span>{item.testName} · {tr('本次 {current}/{total}', 'This round {current}/{total}', { current: p.index + 1, total: p.total })}</span>
         </div>
         <div className="rv-nav">
-          <button className="as-secondary" disabled={p.index <= 0} onClick={p.onPrev}>上一题</button>
-          <button className="as-secondary" disabled={isLast} onClick={p.onNext}>下一题</button>
+          <button className="as-secondary" disabled={p.index <= 0} onClick={p.onPrev}>{tr('上一题', 'Previous')}</button>
+          <button className="as-secondary" disabled={isLast} onClick={p.onNext}>{tr('下一题', 'Next')}</button>
         </div>
       </header>
 
       <div className="rv-body">
         <section className="rv-context">
-          <h4>{item.skill === 'reading' ? '原文上下文（只读）' : '听力材料'}</h4>
+          <h4>{item.skill === 'reading' ? tr('原文上下文（只读）', 'Original context (read-only)') : tr('听力材料', 'Listening material')}</h4>
           <p className="rv-ctx-title">{located.passage.title || located.passage.label}</p>
           {item.skill === 'listening' ? (
             <>
@@ -199,7 +201,7 @@ export default function ReviewQuestionView(p: Props) {
                   <track kind="captions" />
                 </audio>
               ) : (
-                <p className="rv-ctx-note">音频不可用：可先导入题包或在精听里练习。</p>
+                <p className="rv-ctx-note">{tr('音频不可用：可先导入题包或在精听里练习。', 'Audio is unavailable. Import the test pack or practise in Intensive listening.')}</p>
               )}
             </>
           ) : (
@@ -212,7 +214,7 @@ export default function ReviewQuestionView(p: Props) {
               ))}
             </div>
           )}
-          <p className="rv-ctx-note">题组：{located.group.title}{targets.length > 1 ? ` · 同组 ${targets.length} 题一起复盘` : ''}</p>
+          <p className="rv-ctx-note">{tr('题组：{title}', 'Group: {title}', { title: located.group.title })}{targets.length > 1 ? tr(' · 同组 {count} 题一起复盘', ' · Review {count} questions together', { count: targets.length }) : ''}</p>
         </section>
 
         <section className="rv-question">
@@ -226,13 +228,13 @@ export default function ReviewQuestionView(p: Props) {
           <div className="rv-actions">
             {phase !== 'submitted' ? (
               <button className="as-primary" disabled={phase === 'submitting'} onClick={submit}>
-                {phase === 'submitting' ? '判分中…' : '提交答案'}
+                {phase === 'submitting' ? tr('判分中…', 'Grading…') : tr('提交答案', 'Submit answers')}
               </button>
             ) : (
-              <span className="rv-done">已提交，可查看结果并标注错因</span>
+              <span className="rv-done">{tr('已提交，可查看结果并标注错因', 'Submitted. Review the results and label the cause.')}</span>
             )}
             {phase !== 'submitted' && (
-              <span className="rv-hint">提交前不显示标准答案；同一批次的同组题会一次提交。</span>
+              <span className="rv-hint">{tr('提交前不显示标准答案；同一批次的同组题会一次提交。', 'Answer keys appear after submission. Questions in the same group are submitted together.')}</span>
             )}
           </div>
 
@@ -245,35 +247,35 @@ export default function ReviewQuestionView(p: Props) {
                     <div className="rv-result-head">
                       <b>Q{t.no}</b>
                       <span className={`rv-verdict ${r.correct ? 'ok' : 'bad'}`}>
-                        {r.correct ? '✓ 正确' : r.user === '—' ? '未作答' : '✗ 错误'}
+                        {r.correct ? tr('✓ 正确', '✓ Correct') : r.user === '—' ? tr('未作答', 'Unanswered') : tr('✗ 错误', '✗ Incorrect')}
                       </span>
-                      <small>{REVIEW_TYPE_LABEL[t.type]}</small>
+                      <small>{reviewTypeLabel(t.type, language)}</small>
                     </div>
                     <dl>
-                      <div><dt>本次答案</dt><dd>{r.user}</dd></div>
-                      <div><dt>上次答案</dt><dd>{t.lastUser}</dd></div>
-                      <div><dt>标准答案</dt><dd className="rv-key">{r.key}</dd></div>
-                      <div><dt>答错次数</dt><dd>{t.wrongCount} 次</dd></div>
+                      <div><dt>{tr('本次答案', 'This answer')}</dt><dd>{r.user}</dd></div>
+                      <div><dt>{tr('上次答案', 'Previous answer')}</dt><dd>{t.lastUser}</dd></div>
+                      <div><dt>{tr('标准答案', 'Answer key')}</dt><dd className="rv-key">{r.key}</dd></div>
+                      <div><dt>{tr('答错次数', 'Incorrect attempts')}</dt><dd>{tr('{count} 次', '{count}', { count: t.wrongCount })}</dd></div>
                     </dl>
                     <div className="rv-causes">
-                      <span>错因</span>
+                      <span>{tr('错因', 'Cause')}</span>
                       {REVIEW_CAUSES.filter(c => !c.skill || c.skill === t.skill).map(c => (
                         <button
                           key={c.key}
                           className={(t.cause ?? cause) === c.key ? 'on' : ''}
                           onClick={() => setCauseFor(t.id, c.key)}
                         >
-                          {c.label}
+                          {causeLabel(c.key, language)}
                         </button>
                       ))}
                     </div>
                     <div className="rv-mark">
-                      <button className="as-secondary" onClick={() => mark(t.id, 'learning')}>仍需复习</button>
-                      <button className="as-primary" onClick={() => mark(t.id, 'mastered')}>已掌握</button>
+                      <button className="as-secondary" onClick={() => mark(t.id, 'learning')}>{tr('仍需复习', 'Still learning')}</button>
+                      <button className="as-primary" onClick={() => mark(t.id, 'mastered')}>{tr('已掌握', 'Mastered')}</button>
                       {t.skill === 'reading' ? (
-                        <button className="link-btn" onClick={() => p.onOpenIntensive(located.passageIdx)}>进入精读</button>
+                        <button className="link-btn" onClick={() => p.onOpenIntensive(located.passageIdx)}>{tr('进入精读', 'Open intensive reading')}</button>
                       ) : (
-                        <button className="link-btn" onClick={() => p.onOpenListenLab(located.passageIdx)}>进入精听</button>
+                        <button className="link-btn" onClick={() => p.onOpenListenLab(located.passageIdx)}>{tr('进入精听', 'Open intensive listening')}</button>
                       )}
                     </div>
                   </div>
@@ -281,13 +283,13 @@ export default function ReviewQuestionView(p: Props) {
               })}
               {statusMsg && <p className="rv-status" aria-live="polite">{statusMsg}</p>}
               {!isLast && (
-                <button className="as-primary rv-next" onClick={p.onNext}>下一题 →</button>
+                <button className="as-primary rv-next" onClick={p.onNext}>{tr('下一题 →', 'Next question →')}</button>
               )}
             </div>
           )}
 
           {located.group.questions.some(q => q.type === 'multiple' || q.type === 'matchingFeatures') && (
-            <p className="rv-hint">多选题与共享选项组请整组作答；判分与正式考试使用同一个判分函数。</p>
+            <p className="rv-hint">{tr('多选题与共享选项组请整组作答；判分与正式考试使用同一个判分函数。', 'Answer multiple-choice and shared-option groups together. Grading uses the same function as the main test.')}</p>
           )}
         </section>
       </div>

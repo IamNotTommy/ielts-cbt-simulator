@@ -4,10 +4,12 @@ import type { BackupPreview, PlanModule, RestoreMode, RestorePlan, RestoreSummar
 import {
   downloadBlob, exportBackupDetailed, inspectBackup, planRestore, restoreBackup,
 } from '../lib/backup';
+import { useI18n } from '../lib/i18n';
 
 interface Props {
   onClose: () => void;
   onRestored: () => void;
+  embedded?: boolean;
 }
 
 const fmtSize = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -27,7 +29,8 @@ const MODULES: { key: PlanModule; label: string }[] = [
   { key: 'ui', label: '界面设置' },
 ];
 
-export default function DataManager({ onClose, onRestored }: Props) {
+export default function DataManager({ onClose, onRestored, embedded }: Props) {
+  const { t } = useI18n();
   const [includeCore, setIncludeCore] = useState(true);
   const [includeSessions, setIncludeSessions] = useState(true);
   const [includeMedia, setIncludeMedia] = useState(false);
@@ -43,6 +46,14 @@ export default function DataManager({ onClose, onRestored }: Props) {
   const [summary, setSummary] = useState<RestoreSummary | null>(null);
   const [restoreErr, setRestoreErr] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  const moduleLabel = (key: PlanModule): string => ({
+    tests: t('题库', 'Test library'), history: t('练习记录', 'Practice history'),
+    writing: t('写作答卷', 'Writing attempts'), intensive: t('精读', 'Intensive reading'),
+    listen: t('精听', 'Intensive listening'), sessions: t('未完成练习', 'Unfinished practice'),
+    reviewItems: t('错题复盘', 'Mistake review'), vocabularyProgress: t('词汇复习进度', 'Vocabulary progress'),
+    wordbook: t('词汇册', 'Wordbook'), lwords: t('生词本', 'Listening vocabulary'),
+    media: t('媒体', 'Media'), ui: t('界面设置', 'Interface settings'),
+  })[key];
 
   const doExport = async (media: boolean) => {
     const r = await exportBackupDetailed({ includeMedia: media, onProgress: setProgress });
@@ -54,13 +65,16 @@ export default function DataManager({ onClose, onRestored }: Props) {
     setBusy(true);
     setExportErr('');
     setExportResult(null);
-    setProgress('准备备份…');
+    setProgress(t('准备备份…', 'Preparing backup…'));
     try {
       const r = await doExport(includeMedia);
       setExportResult({
         name: r.fileName,
         size: r.blob.size,
-        counts: `题库 ${r.manifest.files.tests} 套 · 练习记录 ${r.manifest.files.records} 场 · 写作答卷 ${r.manifest.files.writingAttempts} 份 · 精读 ${r.manifest.files.intensive} 篇 · 精听 ${r.manifest.files.listen} 篇 · 媒体 ${r.manifest.files.media} 个`,
+        counts: t('题库 {tests} 套 · 练习记录 {records} 场 · 写作答卷 {writing} 份 · 精读 {intensive} 篇 · 精听 {listen} 篇 · 媒体 {media} 个', '{tests} tests · {records} attempts · {writing} writing attempts · {intensive} reading records · {listen} listening records · {media} media files', {
+          tests: r.manifest.files.tests, records: r.manifest.files.records, writing: r.manifest.files.writingAttempts,
+          intensive: r.manifest.files.intensive, listen: r.manifest.files.listen, media: r.manifest.files.media,
+        }),
       });
       setProgress('');
     } catch (e) {
@@ -74,7 +88,7 @@ export default function DataManager({ onClose, onRestored }: Props) {
   const pickFile = async (file: File) => {
     setRestoreErr('');
     setSummary(null);
-    setProgress('检查备份文件…');
+    setProgress(t('检查备份文件…', 'Checking backup file…'));
     try {
       const prev = await inspectBackup(file);
       if (prev.errors.length) {
@@ -110,7 +124,7 @@ export default function DataManager({ onClose, onRestored }: Props) {
     setSummary(null);
     try {
       if (mode === 'replace') {
-        setProgress('完整替换前，先创建一份包含媒体的当前备份…');
+        setProgress(t('完整替换前，先创建一份包含媒体的当前备份…', 'Creating a current backup with media before replacement…'));
         try {
           await doExport(true);
         } catch (e) {
@@ -119,12 +133,12 @@ export default function DataManager({ onClose, onRestored }: Props) {
         }
         const warn = preview.manifest.includesMedia
           ? ''
-          : '\n\n⚠ 这个备份包不含媒体：替换后当前音频、题图与跟读录音会被移除，且无法从本包恢复。';
-        if (!confirm(`完整替换当前数据？\n\n将清空：题库、练习记录、写作答卷、精读、精听、词汇、错题复盘与未完成练习，然后写入备份内容。\n模型配置（API Key）不受影响。${warn}\n\n已自动生成一份当前数据备份（含媒体）并开始下载，可用于回滚。`)) {
+          : t('\n\n⚠ 这个备份包不含媒体：替换后当前音频、题图与跟读录音会被移除，且无法从本包恢复。', '\n\n⚠ This backup has no media. Current audio, images and recordings will be removed and cannot be recovered from this package.');
+        if (!confirm(t('完整替换当前数据？\n\n将清空：题库、练习记录、写作答卷、精读、精听、词汇、错题复盘与未完成练习，然后写入备份内容。\n模型配置（API Key）不受影响。{warn}\n\n已自动生成一份当前数据备份（含媒体）并开始下载，可用于回滚。', 'Replace all current data?\n\nThis clears tests, practice history, writing, reading, listening, vocabulary, mistake review and unfinished practice, then restores the backup.\nModel settings (API keys) are unaffected.{warn}\n\nA current backup with media has been created and downloaded for rollback.', { warn }))) {
           return;
         }
       }
-      setProgress('恢复中…');
+      setProgress(t('恢复中…', 'Restoring…'));
       const res = await restoreBackup(preview, {
         mode,
         includeMedia: preview.manifest.includesMedia,
@@ -147,30 +161,39 @@ export default function DataManager({ onClose, onRestored }: Props) {
   };
 
   return (
-    <div className="dm-wrap">
-      <header className="iv-top">
-        <button className="iv-back" onClick={onClose}>← 返回</button>
-        <div className="iv-title">
-          <b>数据管理</b>
-          <span>全量备份与恢复 · API Key 不会包含在备份中</span>
+    <div className={embedded ? 'dm-wrap gm-embedded' : 'dm-wrap'}>
+      {embedded ? (
+        <div className="gm-subhead">
+          <div>
+            <h2>{t('数据管理', 'Data manager')}</h2>
+            <p>{t('全量备份与恢复 · API Key 不会包含在备份中', 'Full backup and restore · API keys are never included')}</p>
+          </div>
         </div>
-      </header>
+      ) : (
+        <header className="iv-top">
+          <button className="iv-back" onClick={onClose}>← {t('返回', 'Back')}</button>
+          <div className="iv-title">
+            <b>{t('数据管理', 'Data manager')}</b>
+            <span>{t('全量备份与恢复 · API Key 不会包含在备份中', 'Full backup and restore · API keys are never included')}</span>
+          </div>
+        </header>
+      )}
 
       {summary ? (
         <div className="dm-summary">
-          <h3>恢复完成</h3>
+          <h3>{t('恢复完成', 'Restore complete')}</h3>
           <div className="dm-counts">
-            <div><b>{summary.added}</b><span>新增</span></div>
-            <div><b>{summary.kept}</b><span>保留当前</span></div>
-            <div><b>{summary.replaced}</b><span>使用备份</span></div>
-            <div className={summary.failed ? 'bad' : ''}><b>{summary.failed}</b><span>失败</span></div>
+            <div><b>{summary.added}</b><span>{t('新增', 'Added')}</span></div>
+            <div><b>{summary.kept}</b><span>{t('保留当前', 'Kept current')}</span></div>
+            <div><b>{summary.replaced}</b><span>{t('使用备份', 'Used backup')}</span></div>
+            <div className={summary.failed ? 'bad' : ''}><b>{summary.failed}</b><span>{t('失败', 'Failed')}</span></div>
           </div>
           <table className="dm-table">
-            <thead><tr><th>模块</th><th>新增</th><th>保留</th><th>替换</th></tr></thead>
+            <thead><tr><th>{t('模块', 'Module')}</th><th>{t('新增', 'Added')}</th><th>{t('保留', 'Kept')}</th><th>{t('替换', 'Replaced')}</th></tr></thead>
             <tbody>
               {MODULES.filter(m => summary.modules[m.key]).map(m => (
                 <tr key={m.key}>
-                  <td>{m.label}</td>
+                  <td>{moduleLabel(m.key)}</td>
                   <td>{summary.modules[m.key].add}</td>
                   <td>{summary.modules[m.key].keep}</td>
                   <td>{summary.modules[m.key].replace}</td>
@@ -185,33 +208,33 @@ export default function DataManager({ onClose, onRestored }: Props) {
           )}
           <p className="dm-note">
             {summary.flushed
-              ? '已同步到本地文件夹。刷新页面后所有面板都会使用恢复后的数据。'
-              : '本地数据已恢复，但同步到本地文件夹尚未完成：请稍后刷新重试，不要此时用旧文件夹数据覆盖。'}
+              ? t('已同步到本地文件夹。刷新页面后所有面板都会使用恢复后的数据。', 'Synced to the local folder. Reload to use the restored data in every panel.')
+              : t('本地数据已恢复，但同步到本地文件夹尚未完成：请稍后刷新重试，不要此时用旧文件夹数据覆盖。', 'Local data was restored, but folder sync is incomplete. Retry after a refresh; do not overwrite it with older folder data.')}
           </p>
           <div className="dm-ops">
-            <button className="as-primary" onClick={() => window.location.reload()}>刷新页面</button>
-            <button className="as-secondary" onClick={() => { setSummary(null); onClose(); }}>关闭</button>
+            <button className="as-primary" onClick={() => window.location.reload()}>{t('刷新页面', 'Reload page')}</button>
+            <button className="as-secondary" onClick={() => { setSummary(null); onClose(); }}>{t('关闭', 'Close')}</button>
           </div>
         </div>
       ) : (
         <>
           <section className="dm-card">
-            <h3>创建备份</h3>
+            <h3>{t('创建备份', 'Create backup')}</h3>
             <label className="dm-check">
               <input type="checkbox" checked={includeCore} onChange={e => setIncludeCore(e.target.checked)} disabled />
-              题库、成绩、写作和学习记录
+              {t('题库、成绩、写作和学习记录', 'Tests, scores, writing and learning records')}
             </label>
             <label className="dm-check">
               <input type="checkbox" checked={includeSessions} onChange={e => setIncludeSessions(e.target.checked)} disabled />
-              未完成练习与界面设置
+              {t('未完成练习与界面设置', 'Unfinished practice and interface settings')}
             </label>
             <label className="dm-check">
               <input type="checkbox" checked={includeMedia} onChange={e => setIncludeMedia(e.target.checked)} disabled={busy} />
-              包含音频、题图和录音（文件可能较大）
+              {t('包含音频、题图和录音（文件可能较大）', 'Include audio, images and recordings (may be large)')}
             </label>
             <div className="dm-ops">
               <button className="as-primary" disabled={busy} onClick={() => void createBackup()}>
-                {busy ? '正在创建…' : '创建备份'}
+                {busy ? t('正在创建…', 'Creating…') : t('创建备份', 'Create backup')}
               </button>
               {progress && <span className="dm-progress" aria-live="polite">{progress}</span>}
             </div>
@@ -223,11 +246,11 @@ export default function DataManager({ onClose, onRestored }: Props) {
               </div>
             )}
             {exportErr && <div className="form-err-box">{exportErr}</div>}
-            <p className="dm-note">导出的是用户数据，不含题包导入导出；模型配置与 API Key 永远不会写入备份。</p>
+            <p className="dm-note">{t('导出的是用户数据，不含题包导入导出；模型配置与 API Key 永远不会写入备份。', 'This exports user data, not test-pack import/export files. Model settings and API keys are never included.')}</p>
           </section>
 
           <section className="dm-card">
-            <h3>恢复备份</h3>
+            <h3>{t('恢复备份', 'Restore backup')}</h3>
             <input
               ref={fileRef}
               type="file"
@@ -238,56 +261,59 @@ export default function DataManager({ onClose, onRestored }: Props) {
                 if (f) void pickFile(f);
               }}
             />
-            <p className="dm-note">选择备份后先做预检，不会立即写入；预检通过后才显示恢复选项。</p>
+            <p className="dm-note">{t('选择备份后先做预检，不会立即写入；预检通过后才显示恢复选项。', 'The backup is checked first without writing data. Restore options appear only after validation.')}</p>
             {restoreErr && <div className="form-err-box dm-pre">{restoreErr}</div>}
 
             {preview && (
               <div className="dm-preview">
-                <h4>备份预检通过</h4>
+                <h4>{t('备份预检通过', 'Backup validation passed')}</h4>
                 <p>
-                  备份时间：{new Date(preview.manifest.createdAt).toLocaleString()}
-                  {preview.manifest.includesMedia ? ' · 含媒体' : ' · 不含媒体'}
+                  {t('备份时间：{time}', 'Backup created: {time}', { time: new Date(preview.manifest.createdAt).toLocaleString() })}
+                  {preview.manifest.includesMedia ? t(' · 含媒体', ' · With media') : t(' · 不含媒体', ' · No media')}
                 </p>
                 <p>
-                  题库 {preview.tests.length} 套 · 历史 {preview.records.length} 场 · 写作 {preview.writing.length} 份 ·
-                  精读 {preview.intensive.length} 篇 · 精听 {preview.listen.length} 篇 ·
-                  媒体 {preview.manifest.media?.length ?? 0} 个
+                  {t('题库 {tests} 套 · 历史 {records} 场 · 写作 {writing} 份 · 精读 {intensive} 篇 · 精听 {listen} 篇 · 媒体 {media} 个', '{tests} tests · {records} attempts · {writing} writing attempts · {intensive} reading records · {listen} listening records · {media} media files', {
+                    tests: preview.tests.length, records: preview.records.length, writing: preview.writing.length,
+                    intensive: preview.intensive.length, listen: preview.listen.length, media: preview.manifest.media?.length ?? 0,
+                  })}
                 </p>
                 {plan && (
                   <p className="dm-plan">
-                    预计：新增 {MODULES.reduce((n, m) => n + (plan.counts[m.key]?.add ?? 0), 0)} 项 ·
-                    保留当前 {MODULES.reduce((n, m) => n + (plan.counts[m.key]?.keep ?? 0), 0)} 项 ·
-                    使用备份 {MODULES.reduce((n, m) => n + (plan.counts[m.key]?.replace ?? 0), 0)} 项
+                    {t('预计：新增 {added} 项 · 保留当前 {kept} 项 · 使用备份 {replaced} 项', 'Expected: {added} added · {kept} kept current · {replaced} from backup', {
+                      added: MODULES.reduce((n, m) => n + (plan.counts[m.key]?.add ?? 0), 0),
+                      kept: MODULES.reduce((n, m) => n + (plan.counts[m.key]?.keep ?? 0), 0),
+                      replaced: MODULES.reduce((n, m) => n + (plan.counts[m.key]?.replace ?? 0), 0),
+                    })}
                   </p>
                 )}
 
                 <div className="dm-modes">
                   <label>
                     <input type="radio" name="dm-mode" checked={mode === 'merge-keep'} onChange={() => setMode('merge-keep')} />
-                    合并恢复：保留当前冲突
+                    {t('合并恢复：保留当前冲突', 'Merge: keep current items on conflict')}
                   </label>
                   <label>
                     <input type="radio" name="dm-mode" checked={mode === 'merge-replace'} onChange={() => setMode('merge-replace')} />
-                    合并恢复：冲突使用备份
+                    {t('合并恢复：冲突使用备份', 'Merge: use backup items on conflict')}
                   </label>
                   <label className="dm-danger">
                     <input type="radio" name="dm-mode" checked={mode === 'replace'} onChange={() => setMode('replace')} />
-                    完整替换当前数据
+                    {t('完整替换当前数据', 'Replace all current data')}
                   </label>
                 </div>
 
                 {mode === 'replace' && (
                   <p className="dm-warn">
-                    完整替换会先自动创建一份含媒体的当前备份；如果备份包不含媒体，恢复后当前媒体会被移除。
+                    {t('完整替换会先自动创建一份含媒体的当前备份；如果备份包不含媒体，恢复后当前媒体会被移除。', 'A full backup with media is created first. If the selected backup has no media, current media will be removed after restoration.')}
                   </p>
                 )}
 
                 <div className="dm-ops">
                   <button className="as-primary" disabled={restoreBusy} onClick={() => void restore()}>
-                    {restoreBusy ? '恢复中…' : '继续恢复'}
+                    {restoreBusy ? t('恢复中…', 'Restoring…') : t('继续恢复', 'Continue restore')}
                   </button>
                   <button className="as-secondary" disabled={restoreBusy} onClick={() => { setPreview(null); setPlan(null); }}>
-                    取消
+                    {t('取消', 'Cancel')}
                   </button>
                   {progress && <span className="dm-progress" aria-live="polite">{progress}</span>}
                 </div>
@@ -298,7 +324,7 @@ export default function DataManager({ onClose, onRestored }: Props) {
       )}
 
       <p className="affil-note">
-        数据默认保存在本机浏览器；启动器可用时题库、练习记录、写作答卷与学习数据会额外镜像到本地文件夹。
+        {t('数据默认保存在本机浏览器；启动器可用时题库、练习记录、写作答卷与学习数据会额外镜像到本地文件夹。', 'Data is stored in this browser. When the launcher is available, tests, practice history, writing and learning data are also mirrored to a local folder.')}
       </p>
     </div>
   );

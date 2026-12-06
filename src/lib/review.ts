@@ -5,6 +5,7 @@ import type { PracticeRecord } from './history';
 import type { StoredTest } from './store';
 import { loadLearningData, updateLearningData } from './learningStore';
 import { adaptListening } from './adapter';
+import type { UiLanguage } from './uiSettings';
 
 export type ReviewSkill = 'reading' | 'listening';
 export type ReviewStatus = 'pending' | 'learning' | 'mastered';
@@ -54,7 +55,17 @@ export const REVIEW_CAUSES: { key: ReviewCause; label: string; skill?: ReviewSki
   { key: 'other', label: '其他' },
 ];
 
-export const causeLabel = (c?: ReviewCause) => REVIEW_CAUSES.find(x => x.key === c)?.label ?? '未标注';
+export const causeLabel = (c?: ReviewCause, language: UiLanguage = 'zh') => {
+  if (language === 'en') {
+    const labels: Record<ReviewCause, string> = {
+      vocab: 'Vocabulary', locate: 'Wrong location', comprehension: 'Comprehension',
+      instruction: 'Misread instructions', spelling: 'Spelling / format', time: 'Ran out of time',
+      audio: 'Audio unclear', other: 'Other',
+    };
+    return c ? labels[c] : 'Not labelled';
+  }
+  return REVIEW_CAUSES.find(x => x.key === c)?.label ?? '未标注';
+};
 
 export const REVIEW_TYPE_LABEL: Record<QuestionType, string> = {
   tfng: '判断题',
@@ -66,9 +77,24 @@ export const REVIEW_TYPE_LABEL: Record<QuestionType, string> = {
   matchingInfo: '匹配段落信息',
 };
 
-export const skillLabel = (s: ReviewSkill) => (s === 'reading' ? '阅读' : '听力');
-export const statusLabel = (s: ReviewStatus) =>
-  s === 'pending' ? '待复盘' : s === 'learning' ? '仍需复习' : '已掌握';
+export const reviewTypeLabel = (type: QuestionType, language: UiLanguage = 'zh') => {
+  if (language === 'en') {
+    const labels: Record<QuestionType, string> = {
+      tfng: 'True / False / Not Given', single: 'Single choice', multiple: 'Multiple choice',
+      gapfill: 'Gap fill', matchingHeadings: 'Matching headings',
+      matchingFeatures: 'Matching features', matchingInfo: 'Matching information',
+    };
+    return labels[type];
+  }
+  return REVIEW_TYPE_LABEL[type];
+};
+
+export const skillLabel = (s: ReviewSkill, language: UiLanguage = 'zh') =>
+  language === 'en' ? (s === 'reading' ? 'Reading' : 'Listening') : (s === 'reading' ? '阅读' : '听力');
+export const statusLabel = (s: ReviewStatus, language: UiLanguage = 'zh') =>
+  language === 'en'
+    ? (s === 'pending' ? 'To review' : s === 'learning' ? 'Still learning' : 'Mastered')
+    : (s === 'pending' ? '待复盘' : s === 'learning' ? '仍需复习' : '已掌握');
 
 /* ---- 收录：只在创建 PracticeRecord 后调用一次 ---- */
 

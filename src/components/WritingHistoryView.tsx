@@ -16,6 +16,7 @@ import WritingGradeBox from './WritingGradeBox';
 import WritingReportBox from './WritingReportBox';
 import GradingSetupModal from './GradingSetupModal';
 import { WRITING_GRADING } from '../lib/features';
+import { useI18n } from '../lib/i18n';
 
 interface Props {
   record: PracticeRecord;
@@ -40,6 +41,7 @@ const delta = (from: number | undefined, to: number | undefined) => {
 const whenText = (at?: number) => (at ? new Date(at).toLocaleString() : '—');
 
 export default function WritingHistoryView({ record }: Props) {
+  const { t } = useI18n();
   const [attempt, setAttempt] = useState<WritingAttempt | null | 'loading'>('loading');
   const [tab, setTab] = useState<Tab>('answer');
   const [reloadKey, setReloadKey] = useState(0);
@@ -56,29 +58,29 @@ export default function WritingHistoryView({ record }: Props) {
 
   return (
     <div className="wh-wrap">
-      <div className="wh-tabs" role="tablist" aria-label="写作答卷历史">
-        <button role="tab" aria-selected={tab === 'answer'} className={tab === 'answer' ? 'on' : ''} onClick={() => setTab('answer')}>本次答卷</button>
-        <button role="tab" aria-selected={tab === 'grade'} className={tab === 'grade' ? 'on' : ''} onClick={() => setTab('grade')}>判改结果</button>
-        <button role="tab" aria-selected={tab === 'revision'} className={tab === 'revision' ? 'on' : ''} onClick={() => setTab('revision')}>修改稿与对比</button>
+      <div className="wh-tabs" role="tablist" aria-label={t('写作答卷历史', 'Writing attempt history')}>
+        <button role="tab" aria-selected={tab === 'answer'} className={tab === 'answer' ? 'on' : ''} onClick={() => setTab('answer')}>{t('本次答卷', 'Original attempt')}</button>
+        <button role="tab" aria-selected={tab === 'grade'} className={tab === 'grade' ? 'on' : ''} onClick={() => setTab('grade')}>{t('判改结果', 'Grading result')}</button>
+        <button role="tab" aria-selected={tab === 'revision'} className={tab === 'revision' ? 'on' : ''} onClick={() => setTab('revision')}>{t('修改稿与对比', 'Revisions and comparison')}</button>
       </div>
 
       {attempt === 'loading' ? (
-        <p className="wh-empty">载入答卷…</p>
+        <p className="wh-empty">{t('载入答卷…', 'Loading attempt…')}</p>
       ) : tab === 'answer' ? (
         attempt ? (
           <AnswerTab attempt={attempt} />
         ) : (
           <div className="wh-empty">
             {record.writing
-              ? '该记录创建于答卷历史功能之前，未保存正文。已有的判改结果仍可在「判改结果」页查看。'
-              : '这条记录没有写作部分。'}
+              ? t('该记录创建于答卷历史功能之前，未保存正文。已有的判改结果仍可在「判改结果」页查看。', 'This record predates writing history, so no essay text was saved. Existing grading is still available in Grading result.')
+              : t('这条记录没有写作部分。', 'This record has no Writing section.')}
           </div>
         )
       ) : tab === 'grade' ? (
         gradeId ? (
           <>
             <div className="wh-grade-head">
-              <b>原稿判改</b>
+              <b>{t('原稿判改', 'Original grading')}</b>
               <span>Band {record.writingBand != null ? record.writingBand.toFixed(1) : (writingBandOf(gradeId) ?? '—')}</span>
             </div>
             <WritingGradeBox grade={gradeId} />
@@ -91,12 +93,12 @@ export default function WritingHistoryView({ record }: Props) {
           </>
         ) : (
           <div className="wh-empty">
-            这场写作还没有 AI 判改结果。{WRITING_GRADING ? '可在交卷后的成绩单上点「现场判改」。' : ''}
+            {t('这场写作还没有 AI 判改结果。', 'This Writing attempt has no AI grading result yet.')}{WRITING_GRADING ? t('可在交卷后的成绩单上点「现场判改」。', 'You can grade it from the results page after submission.') : ''}
           </div>
         )
       ) : attempt === null ? (
         <div className="wh-empty">
-          该记录创建于答卷历史功能之前，没有保存正文，无法创建修改稿。
+          {t('该记录创建于答卷历史功能之前，没有保存正文，无法创建修改稿。', 'This record predates writing history and has no essay text, so a revision cannot be created.')}
         </div>
       ) : (
         <RevisionTab record={record} attempt={attempt} onChanged={reload} />
@@ -108,10 +110,11 @@ export default function WritingHistoryView({ record }: Props) {
 /* ---------------- 本次答卷 ---------------- */
 
 function PromptSnapshot({ task }: { task: WritingAttempt['tasks'][number] }) {
+  const { t } = useI18n();
   const p = task.prompt;
   return (
     <details className="wh-prompt">
-      <summary>本题题目（历史快照）</summary>
+      <summary>{t('本题题目（历史快照）', 'Prompt (historical snapshot)')}</summary>
       <div className="wh-prompt-body">
         <div className="wh-prompt-part">{p.part} · {p.timing}</div>
         {p.promptLines?.map((l, i) => <p key={i} className={l.style}>{l.text}</p>)}
@@ -124,33 +127,34 @@ function PromptSnapshot({ task }: { task: WritingAttempt['tasks'][number] }) {
             </tbody>
           </table>
         ) : null}
-        <div className="wh-prompt-min">建议最低词数：{p.minWords}</div>
+        <div className="wh-prompt-min">{t('建议最低词数：{count}', 'Recommended minimum: {count} words', { count: p.minWords })}</div>
       </div>
     </details>
   );
 }
 
 function AnswerTab({ attempt }: { attempt: WritingAttempt }) {
+  const { t: tr } = useI18n();
   return (
     <div className="wh-answer">
       <div className="wh-meta">
         <span>{attempt.testName}</span>
-        <span>交卷 {whenText(attempt.submittedAt)}</span>
-        <span>用时 {Math.max(0, Math.round(attempt.durationSec / 60))} 分钟</span>
-        {attempt.originalBand != null && <span>总 Band {attempt.originalBand.toFixed(1)}</span>}
+        <span>{tr('交卷 {time}', 'Submitted {time}', { time: whenText(attempt.submittedAt) })}</span>
+        <span>{tr('用时 {count} 分钟', 'Time: {count} minutes', { count: Math.max(0, Math.round(attempt.durationSec / 60)) })}</span>
+        {attempt.originalBand != null && <span>{tr('总 Band {band}', 'Overall Band {band}', { band: attempt.originalBand.toFixed(1) })}</span>}
       </div>
-      {attempt.tasks.length === 0 && <p className="wh-empty">这次没有保存到作文正文。</p>}
-      {attempt.tasks.map(t => (
-        <article className="wh-task" key={t.task}>
+      {attempt.tasks.length === 0 && <p className="wh-empty">{tr('这次没有保存到作文正文。', 'No essay text was saved for this attempt.')}</p>}
+      {attempt.tasks.map(task => (
+        <article className="wh-task" key={task.task}>
           <header>
-            <b>Writing Task {t.task === 'task1' ? 1 : 2}</b>
-            <span>{t.wordCount} 词</span>
+            <b>Writing Task {task.task === 'task1' ? 1 : 2}</b>
+            <span>{tr('{count} 词', '{count} words', { count: task.wordCount })}</span>
           </header>
-          <PromptSnapshot task={t} />
-          <div className="wh-essay">{t.essay.trim() || '（未作答）'}</div>
+          <PromptSnapshot task={task} />
+          <div className="wh-essay">{task.essay.trim() || tr('（未作答）', '(No answer)')}</div>
         </article>
       ))}
-      <p className="affil-note">正文为交卷时的不可变快照；此后在题库里修正题目或修改稿，都不会改变这份答卷。</p>
+      <p className="affil-note">{tr('正文为交卷时的不可变快照；此后在题库里修正题目或修改稿，都不会改变这份答卷。', 'This text is an immutable submission snapshot. Later prompt edits or revisions do not change this attempt.')}</p>
     </div>
   );
 }
@@ -162,6 +166,7 @@ function RevisionTab({ record, attempt, onChanged }: {
   attempt: WritingAttempt;
   onChanged: () => void;
 }) {
+  const { t: tr } = useI18n();
   const revisions = attempt.revisions ?? [];
   const [revId, setRevId] = useState<string | null>(revisions[0]?.id ?? null);
   const rev = revisions.find(r => r.id === revId) ?? null;
@@ -288,8 +293,8 @@ function RevisionTab({ record, attempt, onChanged }: {
   if (!revisions.length) {
     return (
       <div className="wh-empty">
-        <p>还没有修改稿。原稿保持不变，修改稿单独保存与判改。</p>
-        <button className="as-primary" onClick={() => void createNew()}>复制为修改稿</button>
+        <p>{tr('还没有修改稿。原稿保持不变，修改稿单独保存与判改。', 'No revisions yet. The original stays unchanged; revisions are saved and graded separately.')}</p>
+        <button className="as-primary" onClick={() => void createNew()}>{tr('复制为修改稿', 'Create a revision')}</button>
         {err && <div className="form-err-box">{err}</div>}
       </div>
     );
@@ -303,54 +308,54 @@ function RevisionTab({ record, attempt, onChanged }: {
     <div className="wh-rev">
       <div className="wh-rev-bar">
         <label>
-          修改稿
+          {tr('修改稿', 'Revision')}
           <select value={revId ?? ''} onChange={e => { void chooseRevision(e.target.value); }}>
             {revisions.map((r, i) => (
               <option key={r.id} value={r.id}>
-                第 {i + 1} 稿 · {r.status === 'graded' ? '已判改' : r.status === 'grading' ? '判改中' : '草稿'} · {new Date(r.updatedAt).toLocaleDateString()}
+                {tr('第 {n} 稿', 'Revision {n}', { n: i + 1 })} · {r.status === 'graded' ? tr('已判改', 'Graded') : r.status === 'grading' ? tr('判改中', 'Grading') : tr('草稿', 'Draft')} · {new Date(r.updatedAt).toLocaleDateString()}
               </option>
             ))}
           </select>
         </label>
-        <button className="link-btn" onClick={() => void createNew()}>新建修改稿</button>
+        <button className="link-btn" onClick={() => void createNew()}>{tr('新建修改稿', 'New revision')}</button>
       </div>
 
       {rev && (
         <>
           <div className="wh-rev-grid">
             <section className="wh-rev-pane">
-              <header>原稿（只读）</header>
+              <header>{tr('原稿（只读）', 'Original (read-only)')}</header>
               {attempt.tasks.map((t, i) => (
                 <div className="wh-orig" key={t.task}>
                   <div className="wh-orig-head">
-                    <b>Task {i + 1}</b><span>{countWords(attempt.tasks[i]?.essay ?? '')} 词</span>
+                    <b>Task {i + 1}</b><span>{tr('{count} 词', '{count} words', { count: countWords(attempt.tasks[i]?.essay ?? '') })}</span>
                   </div>
-                  <div className="wh-orig-text">{attempt.tasks[i]?.essay.trim() || '（未作答）'}</div>
+                  <div className="wh-orig-text">{attempt.tasks[i]?.essay.trim() || tr('（未作答）', '(No answer)')}</div>
                 </div>
               ))}
             </section>
             <section className="wh-rev-pane">
               <header>
-                修改稿（自动保存）
+                {tr('修改稿（自动保存）', 'Revision (autosave)')}
                 <span className={`wh-save ${saveState}`}>
-                  {saveState === 'saving' ? '保存中…' : saveState === 'saved' ? '已保存' : saveState === 'error' ? '保存失败' : ''}
+                  {saveState === 'saving' ? tr('保存中…', 'Saving…') : saveState === 'saved' ? tr('已保存', 'Saved') : saveState === 'error' ? tr('保存失败', 'Save failed') : ''}
                 </span>
               </header>
               <div className="wh-rev-tasks">
                 <button className={task === 0 ? 'on' : ''} onClick={() => setTask(0)}>
-                  Task 1 · {countWords(draft[0])} 词
+                  Task 1 · {tr('{count} 词', '{count} words', { count: countWords(draft[0]) })}
                 </button>
                 <button className={task === 1 ? 'on' : ''} onClick={() => setTask(1)}>
-                  Task 2 · {countWords(draft[1])} 词
+                  Task 2 · {tr('{count} 词', '{count} words', { count: countWords(draft[1]) })}
                 </button>
               </div>
               <textarea
                 className="wh-editor"
                 spellCheck={false}
-                disabled={switching || gradeBusy}
+                disabled={switching}
                 value={draft[task]}
                 onChange={e => edit(e.target.value)}
-                placeholder="在这里修改作文…"
+                placeholder={tr('在这里修改作文…', 'Revise your essay here…')}
               />
             </section>
           </div>
@@ -368,23 +373,23 @@ function RevisionTab({ record, attempt, onChanged }: {
                   void startGrade();
                 }}
               >
-                {gradeBusy ? '判改中…' : rev.status === 'graded' ? '再次判改' : '提交判改'}
+                {gradeBusy ? tr('判改中…', 'Grading…') : rev.status === 'graded' ? tr('再次判改', 'Grade again') : tr('提交判改', 'Submit for grading')}
               </button>
             ) : (
-              <span className="wh-rev-note">本版本关闭了写作 AI 判改，只能保存修改稿。</span>
+              <span className="wh-rev-note">{tr('本版本关闭了写作 AI 判改，只能保存修改稿。', 'AI grading is disabled in this version; revisions can only be saved.')}</span>
             )}
-            <button className="as-secondary" onClick={() => void flush()}>保存并关闭</button>
-            {WRITING_GRADING && <span className="wh-rev-note">判改只使用点击瞬间的正文快照；之后继续编辑不会改写这次结果。</span>}
+            <button className="as-secondary" onClick={() => void flush()}>{tr('保存并关闭', 'Save and close')}</button>
+            {WRITING_GRADING && <span className="wh-rev-note">{tr('判改只使用点击瞬间的正文快照；之后继续编辑不会改写这次结果。', 'Grading uses the text snapshot from the moment you submit; later edits do not change that result.')}</span>}
           </div>
 
           {err && <div className="form-err-box">{err}</div>}
 
           {graded && (
             <section className="wh-compare">
-              <h4>版本对比（原稿 → 修改稿）</h4>
+              <h4>{tr('版本对比（原稿 → 修改稿）', 'Version comparison (original → revision)')}</h4>
               <table className="wh-diff">
                 <thead>
-                  <tr><th>维度</th><th>原稿</th><th>修改稿</th><th>变化</th></tr>
+                  <tr><th>{tr('维度', 'Criterion')}</th><th>{tr('原稿', 'Original')}</th><th>{tr('修改稿', 'Revision')}</th><th>{tr('变化', 'Change')}</th></tr>
                 </thead>
                 <tbody>
                   {[0, 1].map(i => {
@@ -415,7 +420,7 @@ function RevisionTab({ record, attempt, onChanged }: {
                     );
                   })}
                   <tr className="wh-diff-band">
-                    <td>写作总 Band</td>
+                    <td>{tr('写作总 Band', 'Overall Writing Band')}</td>
                     <td>{originalBand != null ? originalBand.toFixed(1) : '—'}</td>
                     <td>{newBand != null ? newBand.toFixed(1) : '—'}</td>
                     <td>{delta(originalBand ?? undefined, newBand ?? undefined)}</td>
@@ -425,17 +430,17 @@ function RevisionTab({ record, attempt, onChanged }: {
 
               <div className="wh-compare-text">
                 <div className="wh-compare-tabs">
-                  <button className={compareTask === 0 ? 'on' : ''} onClick={() => setCompareTask(0)}>Task 1 正文</button>
-                  <button className={compareTask === 1 ? 'on' : ''} onClick={() => setCompareTask(1)}>Task 2 正文</button>
+                  <button className={compareTask === 0 ? 'on' : ''} onClick={() => setCompareTask(0)}>{tr('Task 1 正文', 'Task 1 text')}</button>
+                  <button className={compareTask === 1 ? 'on' : ''} onClick={() => setCompareTask(1)}>{tr('Task 2 正文', 'Task 2 text')}</button>
                 </div>
                 <div className="wh-compare-cols">
                   <div>
-                    <b>原稿</b>
-                    <div className="wh-essay">{attempt.tasks[compareTask]?.essay.trim() || '（未作答）'}</div>
+                    <b>{tr('原稿', 'Original')}</b>
+                    <div className="wh-essay">{attempt.tasks[compareTask]?.essay.trim() || tr('（未作答）', '(No answer)')}</div>
                   </div>
                   <div>
-                    <b>修改稿（已判改快照）</b>
-                    <div className="wh-essay">{rev.gradedEssays?.[compareTask]?.trim() || '（未作答）'}</div>
+                    <b>{tr('修改稿（已判改快照）', 'Revision (graded snapshot)')}</b>
+                    <div className="wh-essay">{rev.gradedEssays?.[compareTask]?.trim() || tr('（未作答）', '(No answer)')}</div>
                   </div>
                 </div>
               </div>
@@ -448,8 +453,8 @@ function RevisionTab({ record, attempt, onChanged }: {
                 />
               )}
               <p className="affil-note">
-                修改稿成绩只保存在修改稿里，不会改写原场次成绩。{
-                  rev.status === 'draft' ? '（判改后继续编辑，当前状态为草稿；上次判改结果仍保留。）' : ''}
+                {tr('修改稿成绩只保存在修改稿里，不会改写原场次成绩。', 'Revision grades are stored only on the revision and never overwrite the original attempt score.')} {
+                  rev.status === 'draft' ? tr('（判改后继续编辑，当前状态为草稿；上次判改结果仍保留。）', '(Edited after grading; current state is Draft. The previous grading result is kept.)') : ''}
               </p>
             </section>
           )}

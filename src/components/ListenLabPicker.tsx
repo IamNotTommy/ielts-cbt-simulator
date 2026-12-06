@@ -2,6 +2,7 @@
  *  数据源：listTests() 里带 listening 的题包；test.name 形如 "Cambridge IELTS 17 · Test 1"，按 book 分组。 */
 import { useMemo, useState } from 'react';
 import type { StoredTest } from '../lib/store';
+import { useI18n } from '../lib/i18n';
 
 interface Props {
   tests: StoredTest[];
@@ -18,7 +19,8 @@ function bookOf(t: StoredTest): string {
   return m ? m[1] : t.name;
 }
 
-export default function ListenLabPicker({ tests, title = '选择篇目开始精听', onPick, onClose }: Props) {
+export default function ListenLabPicker({ tests, title, onPick, onClose }: Props) {
+  const { t } = useI18n();
   const groups = useMemo<BookGroup[]>(() => {
     const withListening = tests.filter(t => (t.listening?.sections?.length ?? 0) > 0);
     const map = new Map<string, StoredTest[]>();
@@ -38,9 +40,9 @@ export default function ListenLabPicker({ tests, title = '选择篇目开始精�
   return (
     <div className="overlay" style={{ zIndex: 1250 }} onClick={onClose}>
       <div className="modal ll-picker" onClick={e => e.stopPropagation()}>
-        <h2>{title}</h2>
+        <h2>{title ?? t('选择篇目开始精听', 'Choose a section for intensive listening')}</h2>
         {groups.length === 0 && (
-          <p className="home-empty">题库里还没有带听力的题包。先导入含听力的 .zip 题包，再开始精听。</p>
+          <p className="home-empty">{t('题库里还没有带听力的题包。先导入含听力的 .zip 题包，再开始精听。', 'No listening test packs yet. Import a .zip pack with listening audio first.')}</p>
         )}
 
         {/* 第一级：剑桥册数 */}
@@ -54,7 +56,7 @@ export default function ListenLabPicker({ tests, title = '选择篇目开始精�
         {/* 第二级：Test */}
         {curGroup && !test && (
           <>
-            <button className="ll-picker-back" onClick={() => setBook(null)}>← 全部册数</button>
+            <button className="ll-picker-back" onClick={() => setBook(null)}>← {t('全部册数', 'All books')}</button>
             {curGroup.tests.map(t => (
               <button key={t.id} className="iv-pick-row" onClick={() => setTest(t)}>
                 <b>{t.name}</b>
@@ -78,7 +80,7 @@ export default function ListenLabPicker({ tests, title = '选择篇目开始精�
         )}
 
         <div className="row" style={{ justifyContent: 'flex-end', marginBottom: 0 }}>
-          <button className="btn-ok" onClick={onClose}>取消</button>
+          <button className="btn-ok" onClick={onClose}>{t('取消', 'Cancel')}</button>
         </div>
       </div>
     </div>

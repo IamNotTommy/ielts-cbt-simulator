@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { useI18n } from '../lib/i18n';
 
 export interface DictionaryPanelProps {
   open: boolean;
@@ -35,6 +36,7 @@ function phoneticTexts(entry: DictionaryEntry): string[] {
 }
 
 export default function DictionaryPanel({ open, query, requestId, onClose }: DictionaryPanelProps) {
+  const { t } = useI18n();
   const [input, setInput] = useState('');
   const [activeQuery, setActiveQuery] = useState('');
   const [entries, setEntries] = useState<DictionaryEntry[]>([]);
@@ -75,7 +77,7 @@ export default function DictionaryPanel({ open, query, requestId, onClose }: Dic
         return;
       }
       if (!response.ok) {
-        setErrorMessage(`词典服务返回错误（HTTP ${response.status}），请稍后重试。`);
+        setErrorMessage(t('词典服务返回错误（HTTP {status}），请稍后重试。', 'Dictionary service returned HTTP {status}. Please try again later.', { status: response.status }));
         setLoadState('error');
         return;
       }
@@ -83,7 +85,7 @@ export default function DictionaryPanel({ open, query, requestId, onClose }: Dic
       const data: unknown = await response.json();
       if (version !== requestVersion.current) return;
       if (!Array.isArray(data)) {
-        setErrorMessage('词典服务返回了无法识别的数据，请稍后重试。');
+        setErrorMessage(t('词典服务返回了无法识别的数据，请稍后重试。', 'The dictionary service returned unrecognised data. Please try again later.'));
         setLoadState('error');
         return;
       }
@@ -96,10 +98,10 @@ export default function DictionaryPanel({ open, query, requestId, onClose }: Dic
       setLoadState('success');
     } catch {
       if (controller.signal.aborted || version !== requestVersion.current) return;
-      setErrorMessage('网络查询失败，请检查网络连接或稍后重试。');
+      setErrorMessage(t('网络查询失败，请检查网络连接或稍后重试。', 'Network request failed. Check your connection or try again later.'));
       setLoadState('error');
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (requestId <= 0) return;
@@ -121,10 +123,10 @@ export default function DictionaryPanel({ open, query, requestId, onClose }: Dic
   const cambridgeWord = encodeURIComponent(activeQuery);
 
   return (
-    <aside className="iv-dict" id="iv-dictionary" aria-label="词典">
+    <aside className="iv-dict" id="iv-dictionary" aria-label={t('词典', 'Dictionary')}>
       <div className="iv-dict-head">
-        <b className="iv-dict-title">词典</b>
-        <button type="button" className="iv-dict-close" aria-label="关闭词典" onClick={onClose}>✕</button>
+        <b className="iv-dict-title">{t('词典', 'Dictionary')}</b>
+        <button type="button" className="iv-dict-close" aria-label={t('关闭词典', 'Close dictionary')} onClick={onClose}>✕</button>
       </div>
 
       <form className="iv-dict-search" onSubmit={submit}>
@@ -133,12 +135,12 @@ export default function DictionaryPanel({ open, query, requestId, onClose }: Dic
           type="search"
           value={input}
           onChange={event => setInput(event.target.value)}
-          placeholder="输入英文单词"
-          aria-label="输入要查询的英文单词"
+          placeholder={t('输入英文单词', 'Enter an English word')}
+          aria-label={t('输入要查询的英文单词', 'Enter an English word to look up')}
           autoComplete="off"
           spellCheck={false}
         />
-        <button type="submit" className="iv-dict-submit">查询</button>
+        <button type="submit" className="iv-dict-submit">{t('查询', 'Search')}</button>
       </form>
 
       {activeQuery && (
@@ -149,7 +151,7 @@ export default function DictionaryPanel({ open, query, requestId, onClose }: Dic
             target="_blank"
             rel="noreferrer"
           >
-            Cambridge 英中
+            {t('Cambridge 英中', 'Cambridge English–Chinese')}
           </a>
           <a
             className="iv-dict-link"
@@ -157,23 +159,23 @@ export default function DictionaryPanel({ open, query, requestId, onClose }: Dic
             target="_blank"
             rel="noreferrer"
           >
-            Cambridge 英英
+            {t('Cambridge 英英', 'Cambridge English–English')}
           </a>
         </div>
       )}
 
       <div className="iv-dict-body">
         {loadState === 'idle' && (
-          <div className="iv-dict-message">输入英文单词，或在原文中划词后点击“查词”。</div>
+          <div className="iv-dict-message">{t('输入英文单词，或在原文中划词后点击“查词”。', 'Enter an English word, or select a word in the passage and choose Look up.')}</div>
         )}
         {loadState === 'empty' && (
-          <div className="iv-dict-message">请输入要查询的英文单词。</div>
+          <div className="iv-dict-message">{t('请输入要查询的英文单词。', 'Enter an English word to look up.')}</div>
         )}
         {loadState === 'loading' && (
-          <div className="iv-dict-message" role="status">正在查询“{activeQuery}”…</div>
+          <div className="iv-dict-message" role="status">{t('正在查询“{query}”…', 'Searching for “{query}”…', { query: activeQuery })}</div>
         )}
         {loadState === 'not-found' && (
-          <div className="iv-dict-message" role="status">未找到“{activeQuery}”的词条，可尝试 Cambridge 词典。</div>
+          <div className="iv-dict-message" role="status">{t('未找到“{query}”的词条，可尝试 Cambridge 词典。', 'No entry found for “{query}”. Try Cambridge Dictionary.', { query: activeQuery })}</div>
         )}
         {loadState === 'error' && (
           <div className="iv-dict-message iv-dict-error" role="alert">{errorMessage}</div>
@@ -188,7 +190,7 @@ export default function DictionaryPanel({ open, query, requestId, onClose }: Dic
                   <div className="iv-dict-entry-head">
                     <h2 className="iv-dict-word">{entry.word || activeQuery}</h2>
                     {phonetics.length > 0 && (
-                      <div className="iv-dict-phonetics" aria-label="音标">
+                      <div className="iv-dict-phonetics" aria-label={t('音标', 'Phonetics')}>
                         {phonetics.map(text => <span className="iv-dict-phonetic" key={text}>{text}</span>)}
                       </div>
                     )}
@@ -196,7 +198,7 @@ export default function DictionaryPanel({ open, query, requestId, onClose }: Dic
 
                   {entry.meanings?.map((meaning, meaningIndex) => (
                     <section className="iv-dict-meaning" key={`${meaning.partOfSpeech ?? 'meaning'}-${meaningIndex}`}>
-                      <h3 className="iv-dict-pos">{meaning.partOfSpeech || '释义'}</h3>
+                      <h3 className="iv-dict-pos">{meaning.partOfSpeech || t('释义', 'Definition')}</h3>
                       <ol className="iv-dict-definitions">
                         {(meaning.definitions ?? [])
                           .filter(definition => definition.definition?.trim())
@@ -204,7 +206,7 @@ export default function DictionaryPanel({ open, query, requestId, onClose }: Dic
                             <li className="iv-dict-definition" key={definitionIndex}>
                               <p className="iv-dict-definition-text" lang="en">{definition.definition}</p>
                               {definition.example?.trim() && (
-                                <p className="iv-dict-example" lang="en">例句：{definition.example}</p>
+                                <p className="iv-dict-example" lang="en">{t('例句：{example}', 'Example: {example}', { example: definition.example })}</p>
                               )}
                             </li>
                           ))}
@@ -214,7 +216,7 @@ export default function DictionaryPanel({ open, query, requestId, onClose }: Dic
                 </article>
               );
             })}
-            <small className="iv-dict-source">释义来源：Free Dictionary API</small>
+            <small className="iv-dict-source">{t('释义来源：Free Dictionary API', 'Definitions: Free Dictionary API')}</small>
           </div>
         )}
       </div>

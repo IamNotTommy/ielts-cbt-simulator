@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../lib/i18n';
 import type { ReactNode } from 'react';
 import type { Question, QuestionGroup } from '../types';
 import { TFNG_OPTIONS, YNNG_OPTIONS } from '../data/sampleTest';
@@ -151,6 +152,7 @@ export function limitWarnText(q?: Question): string {
 
 /** 题型渲染器集合（策略模式）：阅读/听力共用 */
 export default function QuestionGroups({ groups, answers, onAnswer, onActivate, qt }: Props) {
+  const { t } = useI18n();
   const [openTfng, setOpenTfng] = useState<Record<number, boolean>>({});
   const [pickOpt, setPickOpt] = useState<string | null>(null);   // 点击模式：先点选项再点空位
   const [dragOver, setDragOver] = useState<number | null>(null); // 拖拽悬停的题号
@@ -305,7 +307,7 @@ export default function QuestionGroups({ groups, answers, onAnswer, onActivate, 
                 }}
                 title={cur ? 'Click to take it back' : 'Drag or click an option into here'}
               >
-                {cur ? labelOf(cur) : (dragOver === no ? '松开放入' : no)}
+                {cur ? labelOf(cur) : (dragOver === no ? t('松开放入', 'Release to place') : no)}
               </span>
             </span>
           );
@@ -366,13 +368,13 @@ export default function QuestionGroups({ groups, answers, onAnswer, onActivate, 
                   onDragStart={e => { e.dataTransfer.setData('text/plain', v); e.dataTransfer.effectAllowed = 'move'; setDraggingChip(v); }}
                   onDragEnd={() => setDraggingChip(null)}
                   onClick={() => setPickOpt(pickOpt === v ? null : v)}
-                  title={isUsed ? '可以重复使用：再点我一次，然后点空位' : 'Drag into a box, or click me then click a box'}
+                  title={isUsed ? t('可以重复使用：再点我一次，然后点空位', 'Reusable: click again, then select a blank') : t('拖到空位，或先点我再点空位', 'Drag into a box, or click me then click a box')}
                 >
                   {qt(`bank-${g.title}-${i}`, o)}
                 </span>
               );
             })}
-            <span style={{ color: '#868e96', fontSize: 13 }}>已用 {used.size} / {bank.length} 个选项 · 同一选项可重复使用</span>
+            <span className="drag-hint">{t('已用 {used} / {total} 个选项 · 同一选项可重复使用', '{used} / {total} options used · Options can be reused', { used: used.size, total: bank.length })}</span>
           </div>
         )}
         <div className="group-body" style={{ lineHeight: 2.2, border: '1px solid var(--line)', borderRadius: 8, padding: '16px 20px' }}>
@@ -459,13 +461,13 @@ export default function QuestionGroups({ groups, answers, onAnswer, onActivate, 
                 onDragStart={e => { e.dataTransfer.setData('text/plain', v); e.dataTransfer.effectAllowed = 'copy'; setDraggingChip(v); }}
                 onDragEnd={() => setDraggingChip(null)}
                 onClick={() => { if (!isUsed) setPickOpt(pickOpt === v ? null : v); }}
-                title={isUsed ? '已使用' : '拖到题目框，或点我后再点题框'}
+                title={isUsed ? t('已使用', 'Used') : t('拖到题目框，或点我后再点题框', 'Drag to a question box, or select me then a box')}
               >
                 {qt(`loh-${g.title}-${i}`, o)}
               </span>
             );
           })}
-          {!g.repeatOptions && used.size === opts.length && <span style={{ color: '#868e96', fontSize: 13 }}>全部选项已用完</span>}
+          {!g.repeatOptions && used.size === opts.length && <span className="drag-hint">{t('全部选项已用完', 'All options used')}</span>}
         </div>
         {g.questions.map(q => {
           const cur = answers[q.no];
@@ -487,9 +489,9 @@ export default function QuestionGroups({ groups, answers, onAnswer, onActivate, 
                   if (cur) onAnswer(q.no, null);                        // 点已放置 → 撤回池
                   else if (pickOpt) { place(q.no, pickOpt); flashDrop(q.no); } // 点选模式放置
                 }}
-                title={cur ? '点击撤回该选项' : '拖拽或点选后放入'}
+                title={cur ? t('点击撤回该选项', 'Click to return this option') : t('拖拽或点选后放入', 'Drag or select an option to place it')}
               >
-                {cur ? labelOf(cur) : (dragOver === q.no ? '松开放入' : '…')}
+                {cur ? labelOf(cur) : (dragOver === q.no ? t('松开放入', 'Release to place') : '…')}
               </span>
             </div>
           );
@@ -524,7 +526,7 @@ export default function QuestionGroups({ groups, answers, onAnswer, onActivate, 
                 className="head-select feature-select"
                 value={value}
                 onChange={e => onAnswer(q.no, e.target.value || null)}
-                title="选择字母（可重复使用）"
+                title={t('选择字母（可重复使用）', 'Choose a letter (reusable)')}
               >
                 <option value="">—</option>
                 {letters.map((l, i) => <option key={i} value={l}>{l}</option>)}
@@ -568,7 +570,7 @@ export default function QuestionGroups({ groups, answers, onAnswer, onActivate, 
   };
 
   const renderGroup = (g: QuestionGroup) => {
-    const t = g.questions[0]?.type;
+    const groupType = g.questions[0]?.type;
     return (
       <div key={g.title}>
         <div className="group-title">{g.title}</div>
@@ -579,16 +581,16 @@ export default function QuestionGroups({ groups, answers, onAnswer, onActivate, 
           )}
         </div>
         {g.exampleText && (
-          <div className="group-example" title="Example（原卷印刷，不计分）">
+          <div className="group-example" title={t('Example（原卷印刷，不计分）', 'Example (printed in the original test; not scored)')}>
             <b>Example</b> {g.exampleText}
           </div>
         )}
         {g.figureImage && <img src={g.figureImage} alt="Original question diagram" style={{ maxWidth: '100%', maxHeight: 570, objectFit: 'contain', display: 'block', margin: '12px 0' }} />}
         {g.body ? renderSummary(g)
-          : t === 'multiple' ? renderMultipleGroup(g)
-          : t === 'matchingHeadings' ? renderHeadingsGroup(g)
-          : t === 'matchingFeatures' ? renderFeatureSelect(g)
-          : t === 'matchingInfo' ? renderMatchingInfo(g)
+          : groupType === 'multiple' ? renderMultipleGroup(g)
+          : groupType === 'matchingHeadings' ? renderHeadingsGroup(g)
+          : groupType === 'matchingFeatures' ? renderFeatureSelect(g)
+          : groupType === 'matchingInfo' ? renderMatchingInfo(g)
           : g.questions.map(q =>
               q.type === 'tfng' ? renderTfng(q, g)
               : q.type === 'single' ? renderSingle(q)

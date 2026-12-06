@@ -316,6 +316,14 @@ body.font-xl { --content-font-size: 21px; }
   min-width: 380px; max-width: 560px; box-shadow: 0 10px 40px rgba(0,0,0,.25);
 }
 .modal h2 { margin: 0 0 16px; font-size: 20px; }
+.app-dialog {
+  border: 0;
+  color: #212529;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+.app-dialog::backdrop { background: rgba(33,37,41,.45); }
+.app-dialog:modal, .app-dialog::backdrop { overscroll-behavior: contain; }
 .btn-ok {
   background: var(--ok-blue); color: #fff; border: none; border-radius: 6px;
   font-size: 15px; padding: 10px 34px; cursor: pointer; font-weight: 700;
@@ -2558,4 +2566,138 @@ body.scheme-yob .iv-dict-phonetic { color: #e8d99a; }
 
 @media (prefers-reduced-motion: reduce) {
   .iv-dict { animation: none; }
+}
+
+
+/* ================= 深色配色：首页、开始弹窗与成绩页 ================= */
+.result-overlay,
+.ended-overlay { background: #e9ecef; }
+.start-hint { color: #6c7075; font-size: 12.5px; }
+.start-listening-note { color: #0b4f78; font-size: 12.5px; }
+.modal-note { color: #6c7075; font-size: 13.5px; }
+.form-hint, .drag-hint { color: #868e96; font-size: 12.5px; }
+.fix-hint { color: #6c7075; }
+
+:is(body.scheme-wob, body.scheme-yob) .home-wrap {
+  background: var(--v2-subtle);
+  color: var(--v2-text);
+}
+:is(body.scheme-wob, body.scheme-yob) :is(
+  .home-card, .test-row, .lib-item, .rc-chip, .dropbar, .dropzone, .home-empty
+) {
+  background: var(--v2-surface);
+  border-color: var(--v2-rule);
+  color: var(--v2-text);
+}
+:is(body.scheme-wob, body.scheme-yob) :is(.test-row:hover, .lib-item:hover, .rc-chip:hover) {
+  background: #2b2e33;
+}
+:is(body.scheme-wob, body.scheme-yob) :is(.home-card button, .test-row button) {
+  background: var(--v2-surface);
+  border-color: var(--v2-rule);
+  color: var(--v2-text);
+}
+:is(body.scheme-wob, body.scheme-yob) :is(.home-card button:hover, .test-row button:hover) {
+  background: #2b2e33;
+  border-color: #6c7075;
+  color: var(--v2-ink);
+}
+:is(body.scheme-wob, body.scheme-yob) :is(.test-row button.btn-start, .home-card button.btn-start) {
+  background: var(--home-red);
+  border-color: var(--home-red);
+  color: #fff;
+}
+:is(body.scheme-wob, body.scheme-yob) .home-card button.btn-ok {
+  background: var(--ok-blue);
+  color: #fff;
+}
+:is(body.scheme-wob, body.scheme-yob) .home-card button.btn-dark {
+  background: #000;
+  color: #fff;
+}
+:is(body.scheme-wob, body.scheme-yob) :is(.home-card .book-head, .home-card .rc-tabs button, .home-card .link-btn) {
+  background: transparent;
+}
+:is(body.scheme-wob, body.scheme-yob) :is(.dropbar.over, .dropzone.over) {
+  background: var(--home-red-soft);
+  color: var(--v2-ink);
+}
+:is(body.scheme-wob, body.scheme-yob) :is(.home-footer, .home-footer b, .home-footer .build-tag) {
+  color: var(--v2-muted);
+}
+:is(body.scheme-wob, body.scheme-yob) :is(.result-overlay, .ended-overlay) {
+  background: #16171a;
+}
+:is(body.scheme-wob, body.scheme-yob) :is(.result-card, .ended-card, .trf-card) {
+  background: var(--v2-surface);
+  border-color: var(--v2-rule);
+  color: var(--v2-text);
+}
+:is(body.scheme-wob, body.scheme-yob) :is(.result-card h2, .ended-card h2, .trf-title) {
+  color: var(--v2-ink);
+}
+:is(body.scheme-wob, body.scheme-yob) :is(
+  .result-test-name, .result-score .dim, .trf-footer, .result-card .affil-note,
+  .ended-card .affil-note, .ai-grade-ev, .ai-report-loading
+) {
+  color: var(--v2-muted);
+}
+:is(body.scheme-wob, body.scheme-yob) .result-score .big.wrong {
+  color: var(--v2-danger);
+}
+:is(body.scheme-wob, body.scheme-yob) :is(.result-tabs button, .result-filters button, .preset-btn) {
+  background: var(--v2-surface);
+  border-color: var(--v2-rule);
+  color: var(--v2-text);
+}
+:is(body.scheme-wob, body.scheme-yob) :is(.result-tabs button.on, .result-filters button.on) {
+  background: var(--v2-primary);
+  border-color: var(--v2-primary);
+  color: #fff;
+}
+:is(body.scheme-wob, body.scheme-yob) .time-chip {
+  background: #1d2a38;
+  border-color: #35516e;
+  color: #bfe3f8;
+}
+:is(body.scheme-wob, body.scheme-yob) .result-table th {
+  background: #2b2e33;
+  border-color: var(--v2-rule);
+  color: var(--v2-ink);
+}
+:is(body.scheme-wob, body.scheme-yob) .result-table td {
+  border-color: var(--v2-rule);
+  color: var(--v2-text);
+}
+:is(body.scheme-wob, body.scheme-yob) .result-table tr.bad td {
+  background: #38262b;
+}
+:is(body.scheme-wob, body.scheme-yob) .result-table tr.bad td:nth-child(4) {
+  color: var(--v2-danger);
+}
+:is(body.scheme-wob, body.scheme-yob) .result-table tr.ok td:nth-child(4) {
+  color: var(--v2-success);
+}
+:is(body.scheme-wob, body.scheme-yob) .result-table .dim {
+  color: var(--v2-muted);
+}
+:is(body.scheme-wob, body.scheme-yob) :is(.trf-table td, .trf-overall td) {
+  border-color: var(--v2-rule);
+}
+:is(body.scheme-wob, body.scheme-yob) .ai-report-md {
+  background: var(--v2-subtle);
+  border-color: var(--v2-rule);
+  color: var(--v2-text);
+}
+:is(body.scheme-wob, body.scheme-yob) .scope-opt {
+  border-color: var(--v2-rule);
+}
+:is(body.scheme-wob, body.scheme-yob) .scope-opt.on {
+  background: var(--home-red-soft);
+}
+:is(body.scheme-wob, body.scheme-yob) :is(.scope-opt small, .start-hint, .start-listening-note, .modal-note, .form-hint, .drag-hint, .fix-hint) {
+  color: var(--v2-muted);
+}
+:is(body.scheme-wob, body.scheme-yob) .iv-wb-tabs button.on {
+  color: #16171a;
 }

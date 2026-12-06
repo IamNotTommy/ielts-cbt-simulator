@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import './App.css';
 import './styles/app-v2.css';
+import './styles/google-m3.css';
 import TopBar from './components/TopBar';
 import BottomNav from './components/BottomNav';
 import ReadingView, { type Note } from './components/ReadingView';
@@ -31,12 +32,14 @@ import { WRITING_GRADING } from './lib/features';
 import { addRecord, updateRecord, type PracticeRecord } from './lib/history';
 import SubmitReviewModal, { type ObjectiveSummary, type SubmitSkill, type WritingSummary } from './components/SubmitReviewModal';
 import {
-  clearActiveSession, clearSessionEnded, discardSession, loadActiveSession, markSessionEnded, saveActiveSession,
+  clearActiveSession, clearSessionEnded, discardOtherSessions, discardSession, loadActiveSession, markSessionEnded, saveActiveSession,
   type ActiveSessionMeta,
 } from './lib/activeSession';
 import { collectReviewFromRecord } from './lib/review';
 import { saveWritingAttempt, updateOriginalGrade, writingBandOf } from './lib/writingHistory';
 import { loadUiSettings, saveUiSettings } from './lib/uiSettings';
+import { useI18n } from './lib/i18n';
+import SettingsModal from './components/SettingsModal';
 
 type Mode = 'reading' | 'writing' | 'listening';
 
@@ -67,6 +70,7 @@ function uid(): string {
 }
 
 export default function App() {
+  const { t } = useI18n();
   /* ---- 路由：home ↔ test ---- */
   const [screen, setScreen] = useState<'home' | 'test'>('home');
   const [test, setTest] = useState<StoredTest>(demoTest);
@@ -193,6 +197,9 @@ export default function App() {
   /** 判改槽位是否填全（三个字段都要有） */
   const graderReady = (c = loadLlmConfig()) => !!(c.grader.baseUrl && c.grader.apiKey && c.grader.model);
   const scopeHasWriting = (s: SessionConfig) => s.scope === 'writing' || s.scope === 'full';
+  const scopeHasReading = (s: SessionConfig) => s.scope === 'passage' || s.scope === 'reading' || s.scope === 'listeningReading' || s.scope === 'full';
+  const scopeHasListening = (s: SessionConfig) => s.scope === 'listening' || s.scope === 'lsection' || s.scope === 'listeningReading' || s.scope === 'full';
+  const scopeHasListeningFirst = (s: SessionConfig) => s.scope === 'listeningReading' || s.scope === 'full';
 
   /* ---- 开考：载入该套题的作答数据并重置状态机；有未完成存档时恢复剩余时间 ---- */
   const [resumeInfo, setResumeInfo] = useState<{ secondsLeft: number } | null>(null);
@@ -226,6 +233,7 @@ export default function App() {
     setAttemptSeq(n => n + 1);
     gradeRequestRef.current += 1;
     if (intent === 'new') {
+      discardOtherSessions(t.id);
       discardSession(t.id);
       resetClock();
       sessionMetaRef.current = null;
@@ -255,7 +263,7 @@ export default function App() {
 
     const s = active ? { ...active.config, gradeWriting } : o.session;
     setSession(s);
-    const fullWithListening = s.scope === 'full' && !!t.listening?.sections?.length;
+    const fullWithListening = scopeHasListeningFirst(s) && !!t.listening?.sections?.length;
     const startUntimed = s.listeningMode === 'practice' &&
       (s.scope === 'listening' || s.scope === 'lsection' || fullWithListening);
 
@@ -480,10 +488,13 @@ export default function App() {
     setTestEnded(true);
     localStorage.removeItem(tk(test.id, 'timer'));
     /* 记一笔练习历史（首页「练习记录」用）；任何异常都不影响收卷。
-       Full length 的听力→阅读、阅读→写作各会走一次本函数（那是"阶段结束"，不是"整场结束"），
-       只有整场真正结束时（非 full，或 full 已进入写作段）才记一条，否则会重复记账。 */
+       Full length 的听力→阅读、阅读→写作，以及听力+阅读的听力→阅读都会先走阶段结束；
+       只有整场真正结束时才记一条，否则会重复记账。 */
     try {
-      if (session.scope === 'full' && fullPhase !== 'writing') {
+      const phaseTransitionPending = session.scope === 'full'
+        ? fullPhase !== 'writing'
+        : session.scope === 'listeningReading' && fullPhase === 'listening';
+      if (phaseTransitionPending) {
         // 阶段结束：保留 active-session，下一段由 Continue 按钮继续（不能在这里清进度）
         return;
       }
@@ -492,9 +503,9 @@ export default function App() {
       sessionMetaRef.current = null;
       const answered = (o: Record<number, string>) => Object.values(o ?? {}).filter(v => String(v ?? '').trim() !== '').length;
       // 只有"这一场真的考了、而且确实作答了"的科目才记分，否则会出现"只做阅读却记听力 0/40"
-      const didReading = (session.scope === 'reading' || session.scope === 'passage' || session.scope === 'full')
+      const didReading = scopeHasReading(session)
         && !!test.answers && answered(answers) > 0;
-      const didListening = (session.scope === 'listening' || session.scope === 'lsection' || session.scope === 'full')
+      const didListening = scopeHasListening(session)
         && !!test.listening?.answers && answered(lAnswers) > 0;
       const didWriting = essays.some(e => e && e.trim());
       /* 逐题明细落库：**全部题号**（不只错题），行结构与成绩单完全一致。
@@ -633,7 +644,7 @@ export default function App() {
       setSubmitReview({
         skill: 'writing',
         summary: { kind: 'writing', tasks, flagged: [] },
-        fullTransition: session.scope === 'full' && fullPhase !== 'writing',
+        fullTransition: session.scope === 'full' ? fullPhase !== 'writing' : session.scope === 'listeningReading' && fullPhase === 'listening',
       });
       return;
     }
@@ -659,15 +670,15 @@ export default function App() {
         unanswered: unanswered.sort((a, b) => a - b),
         flagged: flagged.sort((a, b) => a - b),
       },
-      fullTransition: session.scope === 'full' && fullPhase !== 'writing',
+      fullTransition: session.scope === 'full' ? fullPhase !== 'writing' : session.scope === 'listeningReading' && fullPhase === 'listening',
     });
   };
 
-  const finishLabel = session.scope === 'full'
-    ? fullPhase === 'listening' ? '结束听力并进入阅读'
-      : fullPhase === 'reading' ? '结束阅读并进入写作'
-        : '确认交卷'
-    : '交卷';
+  const finishLabel = scopeHasListeningFirst(session) && fullPhase === 'listening'
+    ? t('结束听力并进入阅读', 'Finish Listening and continue to Reading')
+    : session.scope === 'full' && fullPhase === 'reading'
+      ? t('结束阅读并进入写作', 'Finish Reading and continue to Writing')
+      : session.scope === 'full' ? t('确认交卷', 'Submit test') : t('交卷', 'Submit');
 
   const navParts =
     mode === 'reading'
@@ -834,7 +845,15 @@ export default function App() {
   })();
 
   /* ---- 导出作答记录 md ---- */
-  const scopeLabel = { passage: `单篇 Passage ${session.passageIdx + 1}`, reading: '阅读整卷', writing: '写作', full: 'Full length', listening: session.listeningMode === 'real' ? '听力（实考模式）' : '听力（练习模式）', lsection: `单篇 Section ${session.passageIdx + 1}` }[session.scope];
+  const scopeLabel = {
+    passage: t('单篇 Passage {n}', 'Single Passage {n}', { n: session.passageIdx + 1 }),
+    reading: t('阅读整卷', 'Full Reading test'),
+    writing: t('写作', 'Writing'),
+    listeningReading: t('听力 + 阅读', 'Listening + Reading'),
+    full: t('全科连练', 'Full test'),
+    listening: session.listeningMode === 'real' ? t('听力（实考模式）', 'Listening (Exam mode)') : t('听力（练习模式）', 'Listening (Practice mode)'),
+    lsection: t('单篇 Section {n}', 'Single Section {n}', { n: session.passageIdx + 1 }),
+  }[session.scope];
   /* 练习模式听力不限时：顶栏计时器（secondsLeft）停摆，用"总时长 - 剩余"反推会让用时永远偏大，
      所以这里的用时统一取墙钟累计（endTest 时定格在 finalMs），与练习记录里写的 durationSec 同源。
      lTimes（每题用时）照常在练习模式累计，只用于成绩单的"每题用时/题型用时"展示。 */
@@ -843,8 +862,8 @@ export default function App() {
     /* 按当前科目生成：听力用 listeningSections + lAnswers + lTimes；
        全科连练两科都导出；不再把阅读数据硬套到听力上。 */
     const sections: { label: string; rows: GradeRow[]; times: Record<number, number> }[] = [];
-    const didListening = session.scope === 'listening' || session.scope === 'lsection' || session.scope === 'full';
-    const didReading = session.scope === 'reading' || session.scope === 'passage' || session.scope === 'full';
+    const didListening = scopeHasListening(session);
+    const didReading = scopeHasReading(session);
     if (didListening) {
       sections.push({
         label: '听力',
@@ -867,7 +886,7 @@ export default function App() {
 
   /** 「再做一次」：明确清空本场作答（含作文/笔记/高亮/计时），不删除历史成绩 */
   const retryTest = () => {
-    if (!confirm('清空本场答案并再练一次？\n\n将清除本场的作答、作文、笔记、高亮和计时。\n已交卷的练习记录、写作答卷与学习数据不会被删除。')) return;
+    if (!confirm(t('清空本场答案并再练一次？\n\n将清除本场的作答、作文、笔记、高亮和计时。\n已交卷的练习记录、写作答卷与学习数据不会被删除。', 'Clear these answers and practise again?\n\nThis clears the answers, essays, notes, highlights and timer from this attempt.\nSubmitted results, writing attempts and learning data will be kept.'))) return;
     discardSession(test.id);
     clearActiveSession(test.id);
     sessionMetaRef.current = null;
@@ -898,7 +917,7 @@ export default function App() {
     setGradeErr('');
     setGradeModal(null);
     setResumeInfo(null);
-    const fullWithListening = session.scope === 'full' && !!test.listening?.sections?.length;
+    const fullWithListening = scopeHasListeningFirst(session) && !!test.listening?.sections?.length;
     setFullPhase(fullWithListening ? 'listening' : 'reading');
     setMode(session.scope === 'writing' ? 'writing'
       : session.scope === 'listening' || session.scope === 'lsection' || fullWithListening ? 'listening'
@@ -909,7 +928,7 @@ export default function App() {
   /** 返回题库：有进行中的作答时给轻量确认（只离开页面，不清进度） */
   const goHome = () => {
     if (opened && !testEnded) {
-      if (!confirm('答案已自动保存，返回题库后可以在首页「继续上次练习」里接着做。要现在返回吗？')) return;
+      if (!confirm(t('答案已自动保存，返回题库后可以在首页「继续上次练习」里接着做。要现在返回吗？', 'Your answers have been saved. You can resume from “Continue last practice” on the home page. Return to the library now?'))) return;
       const m = sessionMetaRef.current;
       if (m) saveActiveSession({
         ...m,
@@ -922,6 +941,18 @@ export default function App() {
     setScreen('home');
   };
 
+  const settingsNode = showSettings ? (
+    <SettingsModal
+      fontSize={fontSize}
+      scheme={scheme}
+      brightness={brightness}
+      onFontSize={setFontSize}
+      onScheme={setScheme}
+      onBrightness={setBrightness}
+      onClose={() => setShowSettings(false)}
+    />
+  ) : null;
+
   if (screen === 'home') {
     return (
       <>
@@ -930,18 +961,20 @@ export default function App() {
           onStart={startTest}
           ivRefresh={ivRefresh}
           llRefresh={llRefresh}
+          onSettings={() => setShowSettings(true)}
           onOpenIntensive={(t, pi, nid) => setIntensive({ test: t, passageIdx: pi, fromRecords: true, focusNoteId: nid })}
           onOpenListenLab={(t, si) => setListenLab({ test: t, sectionIdx: si })}
         />
         {gradeModalNode}
         {intensiveNode}
         {listenLabNode}
+        {settingsNode}
       </>
     );
   }
 
   /* ---- 收卷屏 / 成绩单 ---- */
-  const isFullTransitionL = testEnded && session.scope === 'full' && fullPhase === 'listening';
+  const isFullTransitionL = testEnded && scopeHasListeningFirst(session) && fullPhase === 'listening';
   const isFullTransition = testEnded && session.scope === 'full' && fullPhase === 'reading';
   const hasReadingAnswers = !!test.answers;
   const hasListeningAnswers = !!test.listening?.answers;
@@ -958,7 +991,7 @@ export default function App() {
     return { rows, score, total, band: bandFor(score, total) };
   })();
   const listeningResult = (() => {
-    if (!showResults || session.scope !== 'full' || !test.listening?.answers) return null;
+    if (!showResults || !scopeHasListeningFirst(session) || !test.listening?.answers) return null;
     const { rows, score, total } = gradeReading(allListeningSections, lAnswers, test.listening.answers);
     return { rows, score, total, band: bandForListening(score, total) };
   })();
@@ -967,7 +1000,7 @@ export default function App() {
 
   /* 精读入口：scope 为单篇/阅读整卷/Full length 且有阅读内容时，成绩单上出现「精读」按钮 */
   const intensivePassages =
-    (session.scope === 'passage' || session.scope === 'reading' || session.scope === 'full') && test.passages.length > 0
+    scopeHasReading(session) && test.passages.length > 0
       ? (session.scope === 'passage' ? [session.passageIdx] : test.passages.map((_, i) => i))
         .filter(i => !!test.passages[i])
         .map(i => ({ idx: i, title: test.passages[i].title }))
@@ -975,8 +1008,7 @@ export default function App() {
 
   /* 精听入口：scope 为听力/单 section/Full length 且有听力内容时，成绩单上出现「精听」按钮 */
   const listenSections =
-    (session.scope === 'listening' || session.scope === 'lsection' || session.scope === 'full')
-      && (test.listening?.sections?.length ?? 0) > 0
+    scopeHasListening(session) && (test.listening?.sections?.length ?? 0) > 0
       ? (session.scope === 'lsection' ? [session.passageIdx] : test.listening!.sections.map((_, i) => i))
         .filter(i => !!test.listening!.sections[i])
         .map(i => ({ idx: i, title: test.listening!.sections[i].title || test.listening!.sections[i].context || '' }))
@@ -1024,7 +1056,7 @@ export default function App() {
         secondsLeft={secondsLeft}
         mode={mode}
         onMode={switchMode}
-        hideModeTabs={session.scope === 'full' || session.scope === 'listening' || session.scope === 'lsection'}
+        hideModeTabs={scopeHasListening(session) || session.scope === 'full'}
         onSettings={() => setShowSettings(true)}
         onHelp={() => setShowHelp(true)}
         onHide={() => setHidden(true)}
@@ -1041,7 +1073,7 @@ export default function App() {
         <ListeningView
           key={attemptSeq}
           sections={listeningSections}
-          lmode={session.listeningMode ?? (session.scope === 'full' ? 'real' : 'practice')}
+          lmode={session.listeningMode ?? (scopeHasListeningFirst(session) ? 'real' : 'practice')}
           answers={lAnswers}
           onAnswer={(no, v) => setLAnswers(a => ({ ...a, [no]: v }))}
           notes={notes}
@@ -1107,12 +1139,12 @@ export default function App() {
             <p style={{ margin: '0 0 6px', fontWeight: 700 }}>{test.name}</p>
             {resumeInfo ? (
               <p style={{ marginBottom: 14 }}>
-                继续上次作答 — 剩余 <b>{fmtTime(resumeInfo.secondsLeft)}</b>。范围与题号已按上次进度恢复。
+                {t('继续上次作答 — 剩余 {time}。范围与题号已按上次进度恢复。', 'Continue your last attempt — {time} left. Your previous section and question have been restored.', { time: fmtTime(resumeInfo.secondsLeft) })}
               </p>
             ) : (
-              <p style={{ marginBottom: 22 }}>Press OK to start the {modeName} test.</p>
+              <p style={{ marginBottom: 22 }}>{t('点击开始作答，进入{mode}考试。', 'Press OK to start the {mode} test.', { mode: modeName })}</p>
             )}
-            <button className="btn-ok" onClick={() => setOpened(true)}>{resumeInfo ? '继续作答' : '开始作答'}</button>
+            <button className="btn-ok" onClick={() => setOpened(true)}>{resumeInfo ? t('继续作答', 'Continue answers') : t('开始作答', 'Start test')}</button>
             {resumeInfo && (
               <div style={{ marginTop: 12 }}>
                 <button
@@ -1142,7 +1174,7 @@ export default function App() {
           times={mode === 'listening' ? lTimes : times}
           flagged={reviewed}
           readingDone={session.scope !== 'writing' && session.scope !== 'listening' && session.scope !== 'lsection'}
-          listeningDone={session.scope === 'listening' || session.scope === 'lsection' || (session.scope === 'full' && !!test.listening)}
+          listeningDone={scopeHasListening(session) && !!test.listening}
           listeningBand={listeningResult?.band ?? (mode === 'listening' ? readingResult?.band ?? null : null)}
           writingDone={session.scope === 'writing' || session.scope === 'full'}
           writingBand={writingBand}
@@ -1165,7 +1197,7 @@ export default function App() {
         />
       )}
       {isFullTransition && (
-        <div className="overlay" style={{ background: '#e9ecef' }}>
+        <div className="overlay ended-overlay">
           <div className="ended-card">
             <h2>Reading test ended</h2>
             <p>Your Reading answers have been stored.</p>
@@ -1177,7 +1209,7 @@ export default function App() {
         </div>
       )}
       {isFullTransitionL && (
-        <div className="overlay" style={{ background: '#e9ecef' }}>
+        <div className="overlay ended-overlay">
           <div className="ended-card">
             <h2>Listening test ended</h2>
             <p>Your Listening answers have been stored.</p>
@@ -1189,7 +1221,7 @@ export default function App() {
         </div>
       )}
       {testEnded && !readingResult && !isFullTransition && !isFullTransitionL && (
-        <div className="overlay" style={{ background: '#e9ecef', overflowY: 'auto' }}>
+        <div className="overlay ended-overlay" style={{ overflowY: 'auto' }}>
           <div className="ended-card">
             <h2>Test ended</h2>
             <p>Your test has finished.</p>
@@ -1240,59 +1272,21 @@ export default function App() {
         </div>
       )}
 
-      {/* Settings */}
-      {showSettings && (
-        <div className="overlay" onClick={() => setShowSettings(false)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <h2>Settings</h2>
-            <div className="row">
-              <label>Text size</label>
-              <select value={fontSize} onChange={e => setFontSize(e.target.value as typeof fontSize)}>
-                <option value="std">Regular</option>
-                <option value="lg">Large</option>
-                <option value="xl">Extra large</option>
-              </select>
-            </div>
-            <div className="row">
-              <label>Colour scheme</label>
-              <select value={scheme} onChange={e => setScheme(e.target.value as typeof scheme)}>
-                <option value="bow">Black on white</option>
-                <option value="wob">White on black</option>
-                <option value="yob">Yellow on black</option>
-              </select>
-            </div>
-            <div className="row">
-              <label>Brightness</label>
-              <input
-                type="range"
-                min={50}
-                max={100}
-                value={brightness}
-                onChange={e => setBrightness(Number(e.target.value))}
-                style={{ flex: 1 }}
-              />
-            </div>
-            <div className="row" style={{ justifyContent: 'flex-end', marginBottom: 0 }}>
-              <button className="btn-ok" onClick={() => setShowSettings(false)}>OK</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {settingsNode}
 
-      {/* Help */}
       {showHelp && (
         <div className="overlay" onClick={() => setShowHelp(false)}>
           <div className="modal" onClick={e => e.stopPropagation()}>
-            <h2>Help</h2>
-            <p><b>Highlight</b> — select text and the toolbar pops up; pick yellow / green / pink (or Ctrl+H for quick yellow).</p>
-            <p><b>Notes</b> — select text → "Add note" on the toolbar (or Ctrl+M). The note box floats next to the text; Save to keep, Delete to remove, ✕ to just close.</p>
-            <p><b>Strikethrough</b> — select text, Ctrl+S.</p>
-            <p><b>Remove highlight</b> — click a highlight and choose "Remove highlight", or "Clear all" to wipe everything.</p>
-            <p><b>Flag</b> — the "⚑ Flag" button in the top bar flags the question you are working on; a circle appears on its number below.</p>
-            <p><b>Matching</b> — drag an option into its slot, or click the option then click the slot; click a placed option to take it back.</p>
-            <p>Copy &amp; paste (Ctrl+C / Ctrl+V) works in the Writing answer box.</p>
+            <h2>{t('帮助', 'Help')}</h2>
+            <p><b>{t('高亮', 'Highlight')}</b> — {t('选中文字后工具条会弹出，可选择黄色高亮，也可按 Ctrl+H。', 'Select text and choose Highlight in the toolbar, or press Ctrl+H for yellow.')}</p>
+            <p><b>{t('笔记', 'Notes')}</b> — {t('选中文字后点工具条的 Add note（或 Ctrl+M）。笔记框会出现在文字旁；Save 保存，Delete 删除，✕ 仅关闭。', 'Select text and choose Add note (or Ctrl+M). The note floats beside the text: Save to keep, Delete to remove, or ✕ to close.')}</p>
+            <p><b>{t('删除线', 'Strikethrough')}</b> — {t('选中文字后按 Ctrl+S。', 'Select text and press Ctrl+S.')}</p>
+            <p><b>{t('取消高亮', 'Remove highlight')}</b> — {t('点击高亮并选择 Remove highlight，或选择 Clear all 清空。', 'Click a highlight and choose Remove highlight, or Clear all to remove every highlight.')}</p>
+            <p><b>{t('标记', 'Flag')}</b> — {t('顶栏的 ⚑ Flag 可标记当前题，底部题号会显示圆圈。', 'Use ⚑ Flag in the top bar to flag the current question; a circle appears on its number below.')}</p>
+            <p><b>{t('匹配题', 'Matching')}</b> — {t('把选项拖入空位，或先点选项再点空位；点击已放入的选项可撤回。', 'Drag an option into a slot, or select the option then the slot. Click a placed option to take it back.')}</p>
+            <p>{t('写作作答框支持复制粘贴（Ctrl+C / Ctrl+V）。', 'Copy and paste (Ctrl+C / Ctrl+V) works in the Writing answer box.')}</p>
             <div className="row" style={{ justifyContent: 'flex-end', marginBottom: 0 }}>
-              <button className="btn-ok" onClick={() => setShowHelp(false)}>OK</button>
+              <button className="btn-ok" onClick={() => setShowHelp(false)}>{t('知道了', 'Got it')}</button>
             </div>
           </div>
         </div>

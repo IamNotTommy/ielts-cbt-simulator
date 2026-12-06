@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../lib/i18n';
 import type { ReactNode } from 'react';
 import type { HighlightCls, HighlightRec, Passage } from '../types';
 import type { Segment } from '../hooks/highlight';
@@ -46,6 +47,7 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).p
 
 /** 听力主界面：顶部音频条 + 全宽题目区（无分栏），标注/禁复制等规则与阅读一致 */
 export default function ListeningView(p: Props) {
+  const { t } = useI18n();
   const rootRef = useRef<HTMLDivElement>(null);
   const propsRef = useRef(p);
   propsRef.current = p;
@@ -308,7 +310,7 @@ export default function ListeningView(p: Props) {
                 disabled={!audioUrl}
               />
               <span className="audio-time">{fmt(curTime)} / {fmt(duration)}</span>
-              <span title="音量" style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <span title={t('音量', 'Volume')} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                 🔊
                 <input
                   type="range" min={0} max={1} step={0.05} defaultValue={1}

@@ -1,6 +1,6 @@
 /** 未完成练习中心（active session）数据层。
- *  每套题最多一个进行中的会话；进度本身不重复存，首页从 answers/lanswers/essays 动态算。
- *  localStorage key 仍由 tk(testId, what) 生成，what 的实际大小写必须与考试存档保持一致。 */
+ *  全局只保留一个进行中的会话；进度本身不重复存，首页从 answers/lanswers/essays 动态算。
+ *  localStorage key 仍由 tk(testId, what) 生成，全局指针记录当前 testId。 */
 import type { SessionConfig, StoredTest } from './store';
 import { tk } from './store';
 
@@ -38,6 +38,24 @@ export const SESSION_STORAGE_KEYS = [
 ] as const;
 
 export const sessionKey = (testId: string) => tk(testId, 'active-session');
+export const ACTIVE_SESSION_POINTER_KEY = 'ielts15-current-active-session';
+
+const readPointer = (): string | null => {
+  try {
+    return localStorage.getItem(ACTIVE_SESSION_POINTER_KEY);
+  } catch {
+    return null;
+  }
+};
+
+const writePointer = (testId: string | null): void => {
+  try {
+    if (testId) localStorage.setItem(ACTIVE_SESSION_POINTER_KEY, testId);
+    else localStorage.removeItem(ACTIVE_SESSION_POINTER_KEY);
+  } catch {
+    /* 忽略 */
+  }
+};
 
 const asMode = (v: unknown): SessionMode =>
   v === 'listening' || v === 'writing' ? v : 'reading';
@@ -52,6 +70,8 @@ const num = (v: unknown, fallback: number) => {
 
 export function loadActiveSession(testId: string): ActiveSessionMeta | null {
   try {
+    const pointedTo = readPointer();
+    if (pointedTo && pointedTo !== testId) return null;
     const raw = localStorage.getItem(sessionKey(testId));
     if (!raw) return null;
     const m = JSON.parse(raw) as ActiveSessionMeta;
@@ -92,6 +112,7 @@ export function loadActiveSession(testId: string): ActiveSessionMeta | null {
 export function saveActiveSession(meta: ActiveSessionMeta): void {
   try {
     localStorage.setItem(sessionKey(meta.testId), JSON.stringify(meta));
+    writePointer(meta.testId);
   } catch {
     /* 配额满时忽略：进度不阻断作答 */
   }
@@ -100,6 +121,7 @@ export function saveActiveSession(meta: ActiveSessionMeta): void {
 export function clearActiveSession(testId: string): void {
   try {
     localStorage.removeItem(sessionKey(testId));
+    if (readPointer() === testId) writePointer(null);
   } catch {
     /* 忽略 */
   }
@@ -116,9 +138,27 @@ export function discardSession(testId: string): void {
   }
   try {
     localStorage.removeItem(tk(testId, 'session-ended'));
+    if (readPointer() === testId) writePointer(null);
   } catch {
     /* 忽略 */
   }
+}
+
+export function discardOtherSessions(keepTestId?: string): void {
+  const keys: string[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith('ielts15-') && key.endsWith('-active-session')) keys.push(key);
+    }
+  } catch {
+    return;
+  }
+  for (const key of keys) {
+    const testId = key.slice('ielts15-'.length, -'-active-session'.length);
+    if (testId !== keepTestId) discardSession(testId);
+  }
+  writePointer(keepTestId ?? null);
 }
 
 /** 交卷后标记：该套题里现存的作答属于"已交卷"，下次开始练习时不应再被当成未完成进度 */
@@ -147,11 +187,25 @@ export function isSessionEnded(testId: string): boolean {
 
 export function listActiveSessions(tests: StoredTest[]): ActiveSessionMeta[] {
   const out: ActiveSessionMeta[] = [];
+  const pointedTo = readPointer();
   for (const t of tests) {
+    if (pointedTo && pointedTo !== t.id) continue;
     const m = loadActiveSession(t.id);
     if (m) out.push(m);
   }
-  return out.sort((a, b) => b.updatedAt - a.updatedAt);
+  if (pointedTo && out.length) return out;
+  if (pointedTo) writePointer(null);
+
+  for (const t of tests) {
+    const m = loadActiveSession(t.id);
+    if (m && !out.some(x => x.testId === m.testId)) out.push(m);
+  }
+  out.sort((a, b) => b.updatedAt - a.updatedAt);
+  const current = out[0];
+  if (!current) return [];
+  for (const stale of out.slice(1)) discardSession(stale.testId);
+  writePointer(current.testId);
+  return [current];
 }
 
 /** 旧版本遗留的计时存档：只有它能被可靠地自动识别为"可恢复" */

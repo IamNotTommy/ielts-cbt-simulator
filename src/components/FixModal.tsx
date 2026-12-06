@@ -6,6 +6,7 @@ import { adaptExtracted } from '../lib/adapter';
 import { validateExtracted } from '../lib/validate';
 import type { Passage, Question, QuestionType } from '../types';
 import type { ExtractedGroup, ExtractedListeningSection, ExtractedQuestion, ExtractedQType, ExtractedTest } from '../types/extracted';
+import { useI18n } from '../lib/i18n';
 
 const TYPE_LABEL: Record<QuestionType, string> = {
   tfng: 'TRUE/FALSE/NOT GIVEN（或 YES/NO）',
@@ -57,6 +58,32 @@ interface Props {
 
 /** 结构化修正界面：阅读 / 听力 / 答案 / 媒体 / 提示 —— 全部可改，且改动会写回导出所用的原始数据 */
 export default function FixModal({ test, onClose, onSave, initialTab = 'reading' }: Props) {
+  const { t } = useI18n();
+  const typeLabel = (type: QuestionType) => ({
+    tfng: 'TRUE/FALSE/NOT GIVEN (or YES/NO)',
+    single: t('单选', 'Single choice'),
+    multiple: t('多选（限选）', 'Multiple choice (limited selections)'),
+    gapfill: t('填空', 'Gap fill'),
+    matchingHeadings: t('下拉匹配（段落标题）', 'Dropdown matching (paragraph headings)'),
+    matchingFeatures: t('下拉匹配（特征/句尾，字母可重复）', 'Dropdown matching (features/endings; reusable letters)'),
+    matchingInfo: t('段落信息匹配（表格）', 'Paragraph information matching (table)'),
+  })[type];
+  const rawTypeLabel = (type: ExtractedQType) => ({
+    true_false_not_given: 'TRUE/FALSE/NOT GIVEN', yes_no_not_given: 'YES/NO/NOT GIVEN',
+    multiple_choice_single: t('单选', 'Single choice'),
+    multiple_choice_multi: t('多选（Choose TWO…）', 'Multiple choice (Choose TWO…)'),
+    list_selection: t('多选（选项表）', 'Multiple choice (option list)'),
+    matching_headings: t('匹配段落标题', 'Match paragraph headings'),
+    matching_features: t('匹配特征（字母可重复）', 'Match features (reusable letters)'),
+    matching_sentence_endings: t('匹配句尾', 'Match sentence endings'),
+    matching_paragraph_info: t('段落信息匹配', 'Match paragraph information'),
+    sentence_completion: t('句子填空', 'Sentence completion'),
+    summary_completion: t('摘要填空', 'Summary completion'),
+    notes_completion: t('笔记填空', 'Notes completion'),
+    table_completion: t('表格填空', 'Table completion'),
+    flow_chart_completion: t('流程图填空', 'Flow-chart completion'),
+    diagram_labelling: t('图标标注', 'Diagram labelling'),
+  })[type];
   const [tab, setTab] = useState<Tab>(initialTab);
   const [passages, setPassages] = useState<Passage[]>(() => JSON.parse(JSON.stringify(test.passages ?? [])));
   const [sections, setSections] = useState<ExtractedListeningSection[]>(
@@ -193,9 +220,9 @@ export default function FixModal({ test, onClose, onSave, initialTab = 'reading'
   return (
     <div className="overlay" onClick={onClose}>
       <div className="modal fix-modal" style={{ maxWidth: 1180, width: '94vw' }} onClick={e => e.stopPropagation()}>
-        <h2>修正题目 — {test.name}</h2>
+        <h2>{t('修正题目', 'Edit questions')} — {test.name}</h2>
         <div className="fix-tabs">
-          {([['reading', '阅读'], ['listening', '听力'], ['answers', '答案'], ['media', '媒体（音频/题图）'], ['issues', '提示']] as [Tab, string][])
+          {([['reading', t('阅读', 'Reading')], ['listening', t('听力', 'Listening')], ['answers', t('答案', 'Answers')], ['media', t('媒体（音频/题图）', 'Media (audio/images)')], ['issues', t('提示', 'Issues')]] as [Tab, string][])
             .map(([k, l]) => (
               <button key={k} className={'fix-tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>
             ))}
@@ -212,34 +239,34 @@ export default function FixModal({ test, onClose, onSave, initialTab = 'reading'
                   <div className="fix-group-head">
                     <b>{g.title}</b>
                     <input className="fix-instruction" value={g.instruction}
-                      onChange={e => patchGroup(pi, gi, { instruction: e.target.value })} title="指令原文" />
+                      onChange={e => patchGroup(pi, gi, { instruction: e.target.value })} title={t('指令原文', 'Original instructions')} />
                   </div>
                   {g.body != null && (
                     <textarea className="fix-body-text" rows={3} value={g.body}
                       onChange={e => patchGroup(pi, gi, { body: e.target.value })}
-                      title="摘要/表格正文，空位用 [Q题号] 占位" />
+                      title={t('摘要/表格正文，空位用 [Q题号] 占位', 'Summary/table body; use [Qnumber] for blanks')} />
                   )}
                   {g.questions.map((q, qi) => (
                     <div key={q.no} className="fix-q">
                       <span className="q-no">{q.no}</span>
                       <select value={q.type} onChange={e => patchQ(pi, gi, qi, { type: e.target.value as QuestionType })}>
-                        {Object.entries(TYPE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        {Object.entries(TYPE_LABEL).map(([v]) => <option key={v} value={v}>{typeLabel(v as QuestionType)}</option>) }
                       </select>
-                      <input className="fix-stem" placeholder="题干 / 填空前文"
+                      <input className="fix-stem" placeholder={t('题干 / 填空前文', 'Question stem / gap prefix')}
                         value={q.stem ?? q.gapPrefix ?? ''}
                         onChange={e => patchQ(pi, gi, qi, q.type === 'gapfill' && !g.body
                           ? { gapPrefix: e.target.value } : { stem: e.target.value })} />
                       {(q.type === 'single' || q.type === 'multiple' || q.type === 'matchingHeadings' || q.type === 'matchingFeatures') && (
-                        <textarea className="fix-opts" rows={2} placeholder="选项，一行一个"
+                        <textarea className="fix-opts" rows={2} placeholder={t('选项，一行一个', 'Options, one per line')}
                           value={(q.options ?? []).join('\n')}
                           onChange={e => patchQ(pi, gi, qi, { options: e.target.value.split('\n').filter(Boolean) })} />
                       )}
                       {q.type === 'multiple' && (
-                        <input className="fix-num" type="number" min={1} max={5} title="限选数量"
+                        <input className="fix-num" type="number" min={1} max={5} title={t('限选数量', 'Maximum selections')}
                           value={q.maxSelect ?? 2} onChange={e => patchQ(pi, gi, qi, { maxSelect: Number(e.target.value) || 2 })} />
                       )}
                       {q.type === 'gapfill' && (
-                        <input className="fix-num" type="number" min={1} max={5} title="字数上限"
+                        <input className="fix-num" type="number" min={1} max={5} title={t('字数上限', 'Word limit')}
                           value={q.wordLimit ?? 2} onChange={e => patchQ(pi, gi, qi, { wordLimit: Number(e.target.value) || undefined })} />
                       )}
                     </div>
@@ -251,7 +278,7 @@ export default function FixModal({ test, onClose, onSave, initialTab = 'reading'
 
           {/* ---------- 听力 ---------- */}
           {tab === 'listening' && (sections.length === 0
-            ? <div style={{ padding: 12, color: '#6c7075' }}>这套题没有听力数据。</div>
+            ? <div className="fix-hint" style={{ padding: 12 }}>{t('这套题没有听力数据。', 'This test has no Listening data.')}</div>
             : sections.map((s, si) => (
               <div key={si} className="fix-passage">
                 <h3>Section {s.section_number ?? si + 1} · {s.context ?? s.title ?? ''}</h3>
@@ -261,26 +288,26 @@ export default function FixModal({ test, onClose, onSave, initialTab = 'reading'
                       <b>Q{g.range}</b>
                       <select value={g.type}
                         onChange={e => patchSecGroup(si, gi, { type: e.target.value as ExtractedQType })}>
-                        {RAW_TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                        {RAW_TYPES.map(([v]) => <option key={v} value={v}>{rawTypeLabel(v)}</option>)}
                       </select>
                       <input className="fix-instruction" value={g.instruction ?? ''}
-                        onChange={e => patchSecGroup(si, gi, { instruction: e.target.value })} title="指令原文" />
+                        onChange={e => patchSecGroup(si, gi, { instruction: e.target.value })} title={t('指令原文', 'Original instructions')} />
                     </div>
                     <textarea className="fix-body-text" rows={3} value={g.content ?? ''}
                       onChange={e => patchSecGroup(si, gi, { content: e.target.value })}
-                      title="题干正文，空位用 [Q题号] 占位（表格用 | 分列）" />
+                      title={t('题干正文，空位用 [Q题号] 占位（表格用 | 分列）', 'Question body; use [Qnumber] for blanks and | for table columns')} />
                     {(g.questions ?? []).map((q, qi) => (
                       <div key={q.number} className="fix-q">
                         <span className="q-no">{q.number}</span>
                         <input className="fix-stem" placeholder="题干"
                           value={q.text ?? ''} onChange={e => patchSecQ(si, gi, qi, { text: e.target.value })} />
                         {q.choices && (
-                          <textarea className="fix-opts" rows={2} placeholder="选项，一行一个"
+                          <textarea className="fix-opts" rows={2} placeholder={t('选项，一行一个', 'Options, one per line')}
                             value={(q.choices ?? []).join('\n')}
                             onChange={e => patchSecQ(si, gi, qi, { choices: e.target.value.split('\n').filter(Boolean) })} />
                         )}
-                        <input className="fix-num" type="number" min={1} max={5} title="字数上限"
-                          value={(q as { word_limit?: number }).word_limit ?? ''} placeholder="词数"
+                        <input className="fix-num" type="number" min={1} max={5} title={t('字数上限', 'Word limit')}
+                          value={(q as { word_limit?: number }).word_limit ?? ''} placeholder={t('词数', 'Words')}
                           onChange={e => patchSecQ(si, gi, qi, { word_limit: Number(e.target.value) || undefined })} />
                       </div>
                     ))}
@@ -292,12 +319,12 @@ export default function FixModal({ test, onClose, onSave, initialTab = 'reading'
           {/* ---------- 答案 ---------- */}
           {tab === 'answers' && (
             <>
-              <h3>听力答案（1–40）</h3>
+              <h3>{t('听力答案（1–40）', 'Listening answers (1–40)')}</h3>
               {ansRows(listAnswers, setListAnswers, 1, 40)}
-              <h3 style={{ marginTop: 16 }}>阅读答案（1–40）</h3>
+              <h3 style={{ marginTop: 16 }}>{t('阅读答案（1–40）', 'Reading answers (1–40)')}</h3>
               {ansRows(readAnswers, setReadAnswers, 1, 40)}
-              <div style={{ fontSize: 12, color: '#6c7075', marginTop: 8 }}>
-                等价写法用 <code>/</code> 分隔（如 <code>10 / ten</code>）；放在括号里表示可省略（如 <code>metal(s)</code>）。
+              <div className="fix-hint" style={{ fontSize: 12, marginTop: 8 }}>
+                {t('等价写法用', 'Separate equivalent answers with')} <code>/</code>{t('分隔（如', ' (for example')} <code>10 / ten</code>{t('）；放在括号里表示可省略（如', '); parentheses mark optional letters (for example')} <code>metal(s)</code>{t('）。', ').')}
               </div>
             </>
           )}
@@ -305,7 +332,7 @@ export default function FixModal({ test, onClose, onSave, initialTab = 'reading'
           {/* ---------- 媒体 ---------- */}
           {tab === 'media' && (
             <>
-              <h3>听力音频（每节一个文件）</h3>
+              <h3>{t('听力音频（每节一个文件）', 'Listening audio (one file per section)')}</h3>
               {[1, 2, 3, 4].map(no => {
                 const has = audio[no] || (test.listening?.sections ?? []).some(s => (s.section_number ?? 0) === no);
                 const sectionExists = (test.listening?.sections ?? []).some(s => (s.section_number ?? 0) === no);
@@ -313,24 +340,24 @@ export default function FixModal({ test, onClose, onSave, initialTab = 'reading'
                 return (
                   <div key={no} className="fix-q">
                     <span className="q-no">S{no}</span>
-                    <span style={{ minWidth: 150 }}>{audio[no] ? `待写入：${audio[no].name ?? '新文件'}` : (has ? '已就绪（IndexedDB）' : '缺失')}</span>
+                    <span style={{ minWidth: 150 }}>{audio[no] ? t('待写入：{name}', 'Ready to write: {name}', { name: audio[no].name ?? t('新文件', 'new file') }) : (has ? t('已就绪（IndexedDB）', 'Ready (IndexedDB)') : t('缺失', 'Missing'))}</span>
                     <label className="btn-dark" style={{ padding: '4px 12px', cursor: 'pointer' }}>
-                      选择音频文件
+                      {t('选择音频文件', 'Choose audio file')}
                       <input type="file" accept="audio/*" style={{ display: 'none' }}
                         onChange={e => { const f = e.target.files?.[0]; if (f) setAudio(a => ({ ...a, [no]: f })); }} />
                     </label>
                   </div>
                 );
               })}
-              <h3 style={{ marginTop: 16 }}>题图（地图 / 平面图 / 流程图 / 写作图表）</h3>
-              {(test.images ?? []).length === 0 && <div style={{ color: '#6c7075' }}>这套题没有题图。</div>}
+              <h3 style={{ marginTop: 16 }}>{t('题图（地图 / 平面图 / 流程图 / 写作图表）', 'Images (maps / plans / flow charts / writing figures)')}</h3>
+              {(test.images ?? []).length === 0 && <div className="fix-hint">{t('这套题没有题图。', 'This test has no images.')}</div>}
               <div className="fix-figs">
                 {(test.images ?? []).map(slot => (
                   <div key={slot.key} className="fix-fig">
-                    <div style={{ fontSize: 12, color: '#6c7075' }}>{slot.path}</div>
+                    <div className="fix-hint" style={{ fontSize: 12 }}>{slot.path}</div>
                     <img src={figNew[slot.path] ?? thumbs[slot.path] ?? ''} alt={slot.path} />
                     <label className="btn-dark" style={{ padding: '4px 12px', cursor: 'pointer' }}>
-                      替换图片
+                      {t('替换图片', 'Replace image')}
                       <input type="file" accept="image/*" style={{ display: 'none' }}
                         onChange={e => { const f = e.target.files?.[0]; if (f) readFile(f, u => setFigNew(m => ({ ...m, [slot.path]: u }))); }} />
                     </label>
@@ -343,40 +370,40 @@ export default function FixModal({ test, onClose, onSave, initialTab = 'reading'
           {/* ---------- 提示 ---------- */}
           {tab === 'issues' && (
             <>
-              <h3>待确认项（{issues.length}）</h3>
+              <h3>{t('待确认项（{count}）', 'Items to confirm ({count})', { count: issues.length })}</h3>
               <div style={{ marginBottom: 10 }}>
                 <button className="btn-dark" style={{ padding: '6px 14px' }} onClick={async () => {
-                  if (!test.extracted) { setMsg('这套题没有结构化原始数据，无法重新诊断。'); return; }
+                  if (!test.extracted) { setMsg(t('这套题没有结构化原始数据，无法重新诊断。', 'This test has no structured source data, so it cannot be diagnosed again.')); return; }
                   const hydrated = await hydrateTest(test);
                   const ex = hydrated.extracted!;
                   const v = validateExtracted(ex);
                   const adapted = adaptExtracted(ex);
                   setIssues([...(ex.uncertain ?? []), ...v.warnings, ...adapted.issues]);
-                  setMsg(`已按当前题包重新诊断（题图/音频以题库现状为准）`);
-                }}>重新诊断</button>
-                <span style={{ fontSize: 12, color: '#6c7075', marginLeft: 10 }}>
-                  导入早于题包更新时，旧的问题记录会留在这里；点一下即可按当前内容重算。
+                  setMsg(t('已按当前题包重新诊断（题图/音频以题库现状为准）', 'Diagnosed again using the current test pack and its existing images/audio'));
+                }}>{t('重新诊断', 'Run diagnostics')}</button>
+                <span className="fix-hint" style={{ fontSize: 12, marginLeft: 10 }}>
+                  {t('导入早于题包更新时，旧的问题记录会留在这里；点一下即可按当前内容重算。', 'If the pack changed after import, old issues remain here. Run diagnostics to recalculate them from current content.')}
                 </span>
               </div>
               {issues.length === 0
-                ? <div style={{ color: '#6c7075' }}>没有待确认项。</div>
+                ? <div className="fix-hint">{t('没有待确认项。', 'No items to confirm.')}</div>
                 : issues.map((s, i) => (
                   <div key={i} className="fix-q">
                     <span style={{ flex: 1 }}>⚠ {s}</span>
                     <button className="btn-dark" style={{ padding: '2px 10px' }}
-                      onClick={() => setIssues(v => v.filter((_, k) => k !== i))}>已处理</button>
+                      onClick={() => setIssues(v => v.filter((_, k) => k !== i))}>{t('已处理', 'Resolved')}</button>
                   </div>
                 ))}
               {issues.length > 0 && (
-                <button className="btn-dark" style={{ marginTop: 10 }} onClick={() => setIssues([])}>全部标记为已处理</button>
+                <button className="btn-dark" style={{ marginTop: 10 }} onClick={() => setIssues([])}>{t('全部标记为已处理', 'Mark all as resolved')}</button>
               )}
             </>
           )}
         </div>
 
         <div className="row" style={{ justifyContent: 'flex-end', gap: 10, marginBottom: 0 }}>
-          <button className="btn-dark" style={{ padding: '10px 24px' }} onClick={onClose}>取消</button>
-          <button className="btn-ok" onClick={save}>保存</button>
+          <button className="btn-dark" style={{ padding: '10px 24px' }} onClick={onClose}>{t('取消', 'Cancel')}</button>
+          <button className="btn-ok" onClick={save}>{t('保存', 'Save')}</button>
         </div>
       </div>
     </div>

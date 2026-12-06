@@ -4,6 +4,7 @@ import type { StoredTest } from '../lib/store';
 import type { PracticeRecord } from '../lib/history';
 import type { VocabularyItem } from '../lib/vocabulary';
 import { MAX_QUERY, countSearch, searchAll, type SearchOutput, type SearchResult } from '../lib/search';
+import { useI18n } from '../lib/i18n';
 
 interface Props {
   tests: StoredTest[];
@@ -16,15 +17,8 @@ interface Props {
 
 type GroupKey = 'tests' | 'history' | 'vocabulary';
 
-const GROUP_LABEL: Record<GroupKey, string> = {
-  tests: '题库',
-  history: '练习记录',
-  vocabulary: '词汇与批注',
-};
-
-const PLACEHOLDER = '搜索题包、练习记录、单词或批注…';
-
 export default function GlobalSearch(p: Props) {
+  const { t } = useI18n();
   const [raw, setRaw] = useState('');
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
@@ -70,6 +64,9 @@ export default function GlobalSearch(p: Props) {
   const flat = visibleGroups.flatMap(g => g.shown);
 
   const total = countSearch(results);
+  const groupLabel = (key: GroupKey) => key === 'tests'
+    ? t('题库', 'Test library')
+    : key === 'history' ? t('练习记录', 'Practice history') : t('词汇与批注', 'Vocabulary and notes');
 
   const pick = (r: SearchResult) => {
     setOpen(false);
@@ -112,8 +109,8 @@ export default function GlobalSearch(p: Props) {
         aria-expanded={showPanel}
         aria-controls="gs-panel"
         aria-autocomplete="list"
-        aria-label="统一搜索"
-        placeholder={PLACEHOLDER}
+        aria-label={t('统一搜索', 'Search everything')}
+        placeholder={t('搜索题包、练习记录、单词或批注…', 'Search tests, history, words or notes…')}
         maxLength={MAX_QUERY}
         value={raw}
         onFocus={() => setOpen(true)}
@@ -123,22 +120,22 @@ export default function GlobalSearch(p: Props) {
       {raw && (
         <button
           className="gs-clear"
-          aria-label="清空搜索"
+          aria-label={t('清空搜索', 'Clear search')}
           onClick={() => { setRaw(''); setQuery(''); setOpen(false); inputRef.current?.focus(); }}
         >✕</button>
       )}
 
       {showPanel && (
-        <div className="gs-panel" id="gs-panel" role="listbox" aria-label="搜索结果">
+        <div className="gs-panel" id="gs-panel" role="listbox" aria-label={t('搜索结果', 'Search results')}>
           {total === 0 ? (
             <div className="gs-empty">
-              没有找到「{raw.trim()}」。试试书名、Test 编号、日期、单词或批注里的词。
+              {t('没有找到「{query}」。试试书名、Test 编号、日期、单词或批注里的词。', 'No results for “{query}”. Try a book name, Test number, date, word or note.', { query: raw.trim() })}
             </div>
           ) : (
             <>
               {visibleGroups.filter(g => g.shown.length > 0).map(g => (
                 <div className="gs-group" key={g.key}>
-                  <div className="gs-group-head">{GROUP_LABEL[g.key]}（{g.items.length}）</div>
+                  <div className="gs-group-head">{groupLabel(g.key)}（{g.items.length}）</div>
                   {g.shown.map(r => {
                     flatIdx++;
                     const idx = flatIdx;
@@ -161,21 +158,21 @@ export default function GlobalSearch(p: Props) {
                       className="gs-more"
                       onClick={() => { setExpandGroup(g.key); setShowAll(true); setSel(0); }}
                     >
-                      查看全部结果（{g.items.length}）→
+                      {t('查看全部结果（{count}）→', 'View all results ({count}) →', { count: g.items.length })}
                     </button>
                   )}
                 </div>
               ))}
               <div className="gs-foot">
                 <span>
-                  {expandGroup ? `仅看「${GROUP_LABEL[expandGroup]}」` : '↑↓ 选择 · Enter 打开 · Esc 关闭'}
+                  {expandGroup ? t('仅看「{group}」', 'Showing only {group}', { group: groupLabel(expandGroup) }) : t('↑↓ 选择 · Enter 打开 · Esc 关闭', '↑↓ Select · Enter Open · Esc Close')}
                 </span>
                 {(showAll || expandGroup) && (
                   <button
                     className="gs-more"
                     onClick={() => { setShowAll(false); setExpandGroup(null); setSel(0); }}
                   >
-                    {expandGroup ? '显示全部结果组' : '收起'}
+                    {expandGroup ? t('显示全部结果组', 'Show all result groups') : t('收起', 'Collapse')}
                   </button>
                 )}
               </div>

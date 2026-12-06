@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useI18n } from '../lib/i18n';
 
 export interface NavPart {
   label: string;       // "Part 1"
@@ -20,6 +21,7 @@ interface Props {
 }
 
 export default function BottomNav(p: Props) {
+  const { t } = useI18n();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // 当前题自动滚入可见区（规格 2.4）。
@@ -38,7 +40,7 @@ export default function BottomNav(p: Props) {
     <div className="bottomnav">
       <label className="review-toggle">
         <input type="checkbox" checked={p.reviewMode} onChange={p.onToggleReviewMode} />
-        ⚑ Review
+        ⚑ {t('复查', 'Review')}
       </label>
       <div className="nav-scroll" ref={scrollRef}>
         {p.parts.map(part => {
@@ -64,8 +66,8 @@ export default function BottomNav(p: Props) {
           );
         })}
       </div>
-      <button className="nav-arrow" onClick={p.onPrev} disabled={p.disablePrev} aria-label="Previous">←</button>
-      <button className="nav-arrow" onClick={p.onNext} disabled={p.disableNext} aria-label="Next">→</button>
+      <button className="nav-arrow" onClick={p.onPrev} disabled={p.disablePrev} aria-label={t('上一题', 'Previous question')}>←</button>
+      <button className="nav-arrow" onClick={p.onNext} disabled={p.disableNext} aria-label={t('下一题', 'Next question')}>→</button>
     </div>
   );
 }

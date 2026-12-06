@@ -3,6 +3,7 @@ import type { PracticeRecord, SkillScore } from '../lib/history';
 import { fmtDuration, scopeName } from '../lib/history';
 import { AnswerTable, type AnswerTableRow } from './ResultsView';
 import WritingHistoryView from './WritingHistoryView';
+import { useI18n } from '../lib/i18n';
 
 /** 练习记录里存的逐题明细 → 成绩单表格的行结构（列与成绩单完全一致） */
 const toRows = (s: SkillScore): AnswerTableRow[] =>
@@ -23,9 +24,10 @@ export default function HistoryDetailModal({ record, testHasListening, testName,
   testName?: string;
   onClose: () => void;
 }) {
+  const { t, language } = useI18n();
   const tables: { label: string; s: SkillScore }[] = [];
-  if (hasTable(record.listening)) tables.push({ label: '听力', s: record.listening! });
-  if (hasTable(record.reading)) tables.push({ label: '阅读', s: record.reading! });
+  if (hasTable(record.listening)) tables.push({ label: t('听力', 'Listening'), s: record.listening! });
+  if (hasTable(record.reading)) tables.push({ label: t('阅读', 'Reading'), s: record.reading! });
 
   const [tab, setTab] = useState<'table' | 'writing'>('table');
   const [filter, setFilter] = useState<Filter>('all');
@@ -35,19 +37,19 @@ export default function HistoryDetailModal({ record, testHasListening, testName,
   return (
     <div className="overlay" onClick={onClose}>
       <div className="result-card hd-card" onClick={e => e.stopPropagation()}>
-        <h2>练习详情</h2>
+        <h2>{t('练习详情', 'Practice details')}</h2>
         <p className="result-test-name">
-          {new Date(record.at).toLocaleString()} · {testName ?? record.testName} ·
-          {' '}{scopeName(record.scope, testHasListening)} · 用时 {fmtDuration(record.durationSec)}
+          {new Date(record.at).toLocaleString(language === 'zh' ? 'zh-CN' : 'en')} · {testName ?? record.testName} ·
+          {' '}{scopeName(record.scope, testHasListening, language)} · {t('用时 {time}', 'Time: {time}', { time: fmtDuration(record.durationSec) })}
         </p>
 
         {multiple && (
           <div className="result-tabs">
             {tables.length > 0 && (
-              <button className={tab === 'table' ? 'on' : ''} onClick={() => setTab('table')}>逐题明细</button>
+              <button className={tab === 'table' ? 'on' : ''} onClick={() => setTab('table')}>{t('逐题明细', 'Question details')}</button>
             )}
             {record.writing && (
-              <button className={tab === 'writing' ? 'on' : ''} onClick={() => setTab('writing')}>写作答卷</button>
+              <button className={tab === 'writing' ? 'on' : ''} onClick={() => setTab('writing')}>{t('写作答卷', 'Writing attempt')}</button>
             )}
           </div>
         )}
@@ -58,15 +60,15 @@ export default function HistoryDetailModal({ record, testHasListening, testName,
           <>
             {tables.length === 0 && (
               <p className="home-empty">
-                这场没存逐题明细（只有分数与 Band）。最近 20 条记录才保留逐题对错表。
+                {t('这场没存逐题明细（只有分数与 Band）。最近 20 条记录才保留逐题对错表。', 'This attempt has no question details (only scores and Band). Details are kept for the 20 most recent attempts.')}
               </p>
             )}
             {tables.length > 0 && (
-              <div className="result-filters" role="group" aria-label="明细筛选">
+              <div className="result-filters" role="group" aria-label={t('明细筛选', 'Filter details')}>
                 {([
-                  ['all', '全部'],
-                  ['wrong', '答错'],
-                  ['blank', '未答'],
+                  ['all', t('全部', 'All')],
+                  ['wrong', t('答错', 'Incorrect')],
+                  ['blank', t('未答', 'Unanswered')],
                 ] as [Filter, string][]).map(([f, label]) => (
                   <button key={f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>{label}</button>
                 ))}
@@ -83,14 +85,14 @@ export default function HistoryDetailModal({ record, testHasListening, testName,
             ))}
             {!record.listening?.table?.length && !record.reading?.table?.length && record.writingWords?.length ? (
               <p className="affil-note">
-                写作词数：{record.writingWords.map((w, i) => `Task ${i + 1} ${w} 词`).join(' · ')}
+                {t('写作词数：', 'Writing word count: ')}{record.writingWords.map((w, i) => t('Task {task} {count} 词', 'Task {task}: {count} words', { task: i + 1, count: w })).join(' · ')}
               </p>
             ) : null}
           </>
         )}
 
         <div className="hd-ops">
-          <button className="btn-ok" onClick={onClose}>关闭</button>
+          <button className="btn-ok" onClick={onClose}>{t('关闭', 'Close')}</button>
         </div>
       </div>
     </div>

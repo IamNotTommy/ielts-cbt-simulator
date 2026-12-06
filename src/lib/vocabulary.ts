@@ -3,6 +3,7 @@
  *  VocabularyProgress 决定到期队列；句子只浏览，不进入 SRS。 */
 import type { LWord } from './listenLab';
 import type { WordbookEntry } from './intensive';
+import type { UiLanguage } from './uiSettings';
 
 export interface VocabularyItem {
   key: string;                 // `word:${text.trim().toLowerCase()}`
@@ -239,16 +240,18 @@ export function queueCounts(
 }
 
 /** 某词下次到期时间的可读文案 */
-export function dueLabel(p: VocabularyProgress | undefined, now: number): string {
-  if (!p) return '新词';
-  if (p.suspended) return '已暂停';
+export function dueLabel(p: VocabularyProgress | undefined, now: number, language: UiLanguage = 'zh'): string {
+  if (!p) return language === 'en' ? 'New' : '新词';
+  if (p.suspended) return language === 'en' ? 'Paused' : '已暂停';
   const diff = p.dueAt - now;
-  if (diff <= 0) return '今日到期';
-  if (diff < 3600000) return '1 小时内到期';
-  if (diff < DAY_MS) return `${Math.round(diff / 3600000)} 小时后到期`;
+  if (diff <= 0) return language === 'en' ? 'Due today' : '今日到期';
+  if (diff < 3600000) return language === 'en' ? 'Due within 1 hour' : '1 小时内到期';
+  if (diff < DAY_MS) return language === 'en' ? `Due in ${Math.round(diff / 3600000)} hours` : `${Math.round(diff / 3600000)} 小时后到期`;
   const days = Math.round(diff / DAY_MS);
-  return days <= 1 ? '明天到期' : `${days} 天后到期`;
+  return language === 'en' ? (days <= 1 ? 'Due tomorrow' : `Due in ${days} days`) : (days <= 1 ? '明天到期' : `${days} 天后到期`);
 }
 
-export const ratingLabel = (r: ReviewRating) =>
-  r === 'again' ? '不认识' : r === 'hard' ? '模糊' : '认识';
+export const ratingLabel = (r: ReviewRating, language: UiLanguage = 'zh') =>
+  language === 'en'
+    ? (r === 'again' ? 'Again' : r === 'hard' ? 'Hard' : 'Good')
+    : (r === 'again' ? '不认识' : r === 'hard' ? '模糊' : '认识');

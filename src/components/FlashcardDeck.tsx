@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReviewRating } from '../lib/vocabulary';
 import { ratingLabel } from '../lib/vocabulary';
+import { useI18n } from '../lib/i18n';
 
 export interface FlashcardEntry {
   id: string;
@@ -33,7 +34,7 @@ export default function FlashcardDeck<T extends FlashcardEntry>({
   entries,
   limit,
   className = '',
-  emptyText = '还没有可以复习的卡片。',
+  emptyText,
   onMore,
   onDetail,
   onRate,
@@ -41,6 +42,7 @@ export default function FlashcardDeck<T extends FlashcardEntry>({
   label,
   onSpaceFlip = true,
 }: Props<T>) {
+  const { t, language } = useI18n();
   const list = useMemo(() => entries.slice(0, limit ?? entries.length), [entries, limit]);
   const [idx, setIdx] = useState(0);
   const [flipped, setFlipped] = useState(false);
@@ -70,9 +72,9 @@ export default function FlashcardDeck<T extends FlashcardEntry>({
       <div className="fc-toolbar">
         <span className="fc-count">
           {label ?? (cur ? `${safeIdx + 1} / ${list.length}` : '0 / 0')}
-          {!label && limit != null && entries.length > list.length ? ` · 共 ${entries.length} 个` : ''}
+          {!label && limit != null && entries.length > list.length ? t(' · 共 {count} 个', ' · {count} total', { count: entries.length }) : ''}
         </span>
-        {onMore && <button type="button" className="fc-more" onClick={onMore}>更多</button>}
+        {onMore && <button type="button" className="fc-more" onClick={onMore}>{t('更多', 'More')}</button>}
       </div>
 
       {cur ? (
@@ -84,7 +86,7 @@ export default function FlashcardDeck<T extends FlashcardEntry>({
                 className="fc-nav"
                 disabled={safeIdx <= 0}
                 onClick={() => go(safeIdx - 1)}
-                aria-label="上一张卡片"
+                aria-label={t('上一张卡片', 'Previous card')}
               >
                 ←
               </button>
@@ -94,14 +96,14 @@ export default function FlashcardDeck<T extends FlashcardEntry>({
               className={`fc-card ${cur.kind}${flipped ? ' flipped' : ''}`}
               onClick={() => setFlipped(v => !v)}
               aria-pressed={flipped}
-              aria-label={`${cur.text}，${flipped ? '显示正面' : '翻面查看释义'}`}
+              aria-label={t('{text}，{action}', '{text}, {action}', { text: cur.text, action: flipped ? t('显示正面', 'show front') : t('翻面查看释义', 'flip to see meaning') })}
             >
               <span className="fc-card-inner">
                 <span className="fc-face fc-front" aria-hidden={flipped}>
-                  <span className={`iv-chip ${cur.kind}`}>{cur.kind === 'word' ? '单词' : '句子'}</span>
+                  <span className={`iv-chip ${cur.kind}`}>{cur.kind === 'word' ? t('单词', 'Word') : t('句子', 'Sentence')}</span>
                   <span className="fc-word">{cur.text}</span>
                   {cur.source && <span className="fc-source">{cur.source}</span>}
-                  <span className="fc-hint">点击或按空格翻面</span>
+                  <span className="fc-hint">{t('点击或按空格翻面', 'Click or press Space to flip')}</span>
                 </span>
                 <span className="fc-face fc-back" aria-hidden={!flipped}>
                   <b className="fc-back-word">{cur.text}</b>
@@ -113,9 +115,9 @@ export default function FlashcardDeck<T extends FlashcardEntry>({
                     <span className="fc-sentence">{cur.sentence || cur.context}</span>
                   )}
                   {!cur.phonetic && !cur.gloss && !cur.note && !cur.sentence && !cur.context && (
-                    <span className="fc-empty-back">还没有释义或批注，可在词条详情里跳回原文查看。</span>
+                    <span className="fc-empty-back">{t('还没有释义或批注，可在词条详情里跳回原文查看。', 'No meaning or note yet. Open entry details to return to the original text.')}</span>
                   )}
-                  <span className="fc-hint">点击回到正面</span>
+                  <span className="fc-hint">{t('点击回到正面', 'Click to return to the front')}</span>
                 </span>
               </span>
             </button>
@@ -125,7 +127,7 @@ export default function FlashcardDeck<T extends FlashcardEntry>({
                 className="fc-nav"
                 disabled={safeIdx >= list.length - 1}
                 onClick={() => go(safeIdx + 1)}
-                aria-label="下一张卡片"
+                aria-label={t('下一张卡片', 'Next card')}
               >
                 →
               </button>
@@ -133,7 +135,7 @@ export default function FlashcardDeck<T extends FlashcardEntry>({
           </div>
 
           {onRate && flipped && (
-            <div className="fc-rates" role="group" aria-label="反馈：这张卡片记得怎么样">
+            <div className="fc-rates" role="group" aria-label={t('反馈：这张卡片记得怎么样', 'How well did you remember this card?')}>
               {(['again', 'hard', 'good'] as ReviewRating[]).map(r => (
                 <button
                   key={r}
@@ -141,23 +143,23 @@ export default function FlashcardDeck<T extends FlashcardEntry>({
                   className={`fc-rate ${r}`}
                   onClick={() => { setFlipped(false); onRate(cur, r); }}
                 >
-                  {ratingLabel(r)}
+                  {ratingLabel(r, language)}
                 </button>
               ))}
             </div>
           )}
           {onRate && !flipped && (
-            <p className="fc-rate-hint">翻面后才显示评分按钮</p>
+            <p className="fc-rate-hint">{t('翻面后才显示评分按钮', 'Flip the card to show rating buttons')}</p>
           )}
 
           {onDetail && (
             <div className="fc-detail-row">
-              <button type="button" className="fc-detail" onClick={() => onDetail(cur)}>查看词条详情</button>
+              <button type="button" className="fc-detail" onClick={() => onDetail(cur)}>{t('查看词条详情', 'View entry details')}</button>
             </div>
           )}
         </>
       ) : (
-        <div className="fc-empty">{emptyText}</div>
+        <div className="fc-empty">{emptyText ?? t('还没有可以复习的卡片。', 'No cards to review yet.')}</div>
       )}
     </div>
   );

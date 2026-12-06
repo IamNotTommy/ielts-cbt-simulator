@@ -22,7 +22,7 @@ import {
 } from './media';
 import type { LearningData } from './learningStore';
 import { LEARNING_KEY, loadLearningData, saveLearningData, syncLearningFromServer } from './learningStore';
-import { SESSION_STORAGE_KEYS } from './activeSession';
+import { ACTIVE_SESSION_POINTER_KEY, listActiveSessions, SESSION_STORAGE_KEYS } from './activeSession';
 import { loadUiSettings, normalizeUiSettings, saveUiSettings, type UiSettings } from './uiSettings';
 import { flushLocalMirrors } from './mirrorFlush';
 import { mirrorMediaDelete, enqueueApi } from './serverSync';
@@ -116,7 +116,9 @@ export async function exportBackupDetailed(opts: {
 
   // 未完成练习：只收白名单键，且只针对题库里存在的套题
   const sessions: Record<string, Record<string, string>> = {};
+  const currentSessionId = listActiveSessions(tests)[0]?.testId;
   for (const t of tests) {
+    if (t.id !== currentSessionId) continue;
     const bag: Record<string, string> = {};
     for (const what of SESSION_KEYS) {
       try {
@@ -704,6 +706,8 @@ export async function restoreBackup(preview: BackupPreview, opts: RestoreOptions
       summary.warnings.push(`套题 ${testId} 的进度恢复失败：${(e as Error).message}`);
     }
   }
+  localStorage.removeItem(ACTIVE_SESSION_POINTER_KEY);
+  listActiveSessions(listTests());
 
   /* ---- 媒体 ---- */
   say('恢复媒体…');

@@ -18,6 +18,7 @@ import {
   type IntensiveNote,
 } from '../lib/intensive';
 import DictionaryPanel from './DictionaryPanel';
+import { useI18n } from '../lib/i18n';
 
 interface Props {
   test: StoredTest;
@@ -37,8 +38,6 @@ interface Sel {
   absX: number; // 视口坐标，用于判断左右边栏
 }
 
-const KIND_LABEL: Record<IntensiveKind, string> = { word: '单词', sentence: '句子' };
-
 /** textarea 随内容自适应高度（批注框大小随文字内容自适应） */
 function autoGrow(el: HTMLTextAreaElement | null): void {
   if (!el) return;
@@ -47,7 +46,9 @@ function autoGrow(el: HTMLTextAreaElement | null): void {
 }
 
 export default function IntensiveView({ test, passageIdx, fromRecords, focusNoteId, onClose }: Props) {
+  const { t } = useI18n();
   const passage = test.passages[passageIdx];
+  const kindLabel = (kind: IntensiveKind) => kind === 'word' ? t('单词', 'Word') : t('句子', 'Sentence');
   const [file, setFile] = useState<IntensiveFile | null>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [toolbar, setToolbar] = useState<Sel | null>(null);
@@ -312,7 +313,7 @@ export default function IntensiveView({ test, passageIdx, fromRecords, focusNote
             key={n.id}
             data-nid={n.id}
             className={`iv-hl ${n.kind}${flashId === n.id ? ' flash' : ''}`}
-            title="点击展开/收起批注"
+            title={t('点击展开/收起批注', 'Click to expand or collapse the note')}
             onClick={() => toggle(n.id, !collapsed[n.id])}
           >
             {text.slice(Math.max(pos, n.start), n.end)}
@@ -354,7 +355,7 @@ export default function IntensiveView({ test, passageIdx, fromRecords, focusNote
           key={n.id}
           className={`iv-dot ${n.kind}`}
           style={{ top: top ?? -100 }}
-          title={`${KIND_LABEL[n.kind]}：${n.text}（点击展开批注）`}
+          title={t('{kind}：{text}（点击展开批注）', '{kind}: {text} (click to expand)', { kind: kindLabel(n.kind), text: n.text })}
           onClick={() => toggle(n.id, false)}
         />
       );
@@ -367,17 +368,17 @@ export default function IntensiveView({ test, passageIdx, fromRecords, focusNote
         style={{ top: top ?? 0, visibility: top == null ? 'hidden' : 'visible' }}
       >
         <div className="iv-card-head">
-          <span className="iv-chip">{KIND_LABEL[n.kind]}</span>
+          <span className="iv-chip">{kindLabel(n.kind)}</span>
           <span className="iv-anchor" title={n.text}>
             {n.text.length > 46 ? `${n.text.slice(0, 46)}…` : n.text}
           </span>
-          <button className="iv-x" title="折叠成小色点（不会删除）" onClick={() => toggle(n.id, true)}>✕</button>
+          <button className="iv-x" title={t('折叠成小色点（不会删除）', 'Collapse to a colour dot (does not delete)')} onClick={() => toggle(n.id, true)}>✕</button>
         </div>
         <textarea
           ref={autoGrow}
           autoFocus={editingId === n.id}
           rows={2}
-          placeholder="写批注…"
+          placeholder={t('写批注…', 'Write a note…')}
           value={n.note}
           onChange={e => {
             autoGrow(e.target);
@@ -389,7 +390,7 @@ export default function IntensiveView({ test, passageIdx, fromRecords, focusNote
             className="iv-del"
             onClick={() => commit((file?.notes ?? []).filter(x => x.id !== n.id))}
           >
-            删除
+            {t('删除', 'Delete')}
           </button>
         </div>
       </div>
@@ -400,8 +401,8 @@ export default function IntensiveView({ test, passageIdx, fromRecords, focusNote
     return (
       <div className="iv-shell">
         <header className="iv-top">
-          <button className="iv-back" onClick={onClose}>← 返回</button>
-          <div className="iv-title"><b>{test.name}</b><span>这篇阅读在当前题包里不存在</span></div>
+          <button className="iv-back" onClick={onClose}>← {t('返回', 'Back')}</button>
+          <div className="iv-title"><b>{test.name}</b><span>{t('这篇阅读在当前题包里不存在', 'This passage does not exist in the current test pack')}</span></div>
         </header>
       </div>
     );
@@ -410,12 +411,12 @@ export default function IntensiveView({ test, passageIdx, fromRecords, focusNote
   return (
     <div className="iv-shell">
       <header className="iv-top">
-        <button className="iv-back" onClick={onClose}>← 返回</button>
+        <button className="iv-back" onClick={onClose}>← {t('返回', 'Back')}</button>
         <div className="iv-title">
           <b>{test.name}</b>
           <span>Passage {passageIdx + 1} · {passage.title}</span>
         </div>
-        <span className="iv-hint">选中原文文字即可划重点、写批注</span>
+        <span className="iv-hint">{t('选中原文文字即可划重点、写批注', 'Select text to highlight it and add notes')}</span>
         <button
           type="button"
           className={`iv-count iv-dict-toggle${showDictionary ? ' on' : ''}`}
@@ -426,7 +427,7 @@ export default function IntensiveView({ test, passageIdx, fromRecords, focusNote
             setShowNoteList(false);
           }}
         >
-          查词典
+          {t('查词典', 'Dictionary')}
         </button>
         <button
           type="button"
@@ -438,7 +439,7 @@ export default function IntensiveView({ test, passageIdx, fromRecords, focusNote
             setShowDictionary(false);
           }}
         >
-          {file?.notes.length ?? 0} 条批注
+          {t('{count} 条批注', '{count} notes', { count: file?.notes.length ?? 0 })}
         </button>
       </header>
 
@@ -463,7 +464,7 @@ export default function IntensiveView({ test, passageIdx, fromRecords, focusNote
           </article>
 
           <section className="iv-questions">
-            <h3 className="iv-q-heading">题目与答案</h3>
+            <h3 className="iv-q-heading">{t('题目与答案', 'Questions and answers')}</h3>
             {passage.groups.map((g, gi) => (
               <div className="iv-group" key={gi}>
                 <b className="iv-g-title">{g.title}</b>
@@ -489,10 +490,10 @@ export default function IntensiveView({ test, passageIdx, fromRecords, focusNote
                         )}
                       </span>
                       <span className="iv-q-ans">
-                        答案：{row?.key ?? test.answers?.[q.no] ?? '—'}
+                        {t('答案：{answer}', 'Answer: {answer}', { answer: row?.key ?? test.answers?.[q.no] ?? '—' })}
                         {hasUserAnswers && row && (
                           <em className={row.correct ? 'ok' : 'bad'}>
-                            你：{row.user} {row.correct ? '✓' : row.unanswered ? '（未答）' : '✗'}
+                            {t('你：{answer}', 'You: {answer}', { answer: row.user })} {row.correct ? '✓' : row.unanswered ? t('（未答）', '(unanswered)') : '✗'}
                           </em>
                         )}
                       </span>
@@ -509,15 +510,15 @@ export default function IntensiveView({ test, passageIdx, fromRecords, focusNote
         </aside>
 
         {showNoteList && (
-          <aside className="iv-note-list" id="iv-note-list" aria-label="批注列表">
+          <aside className="iv-note-list" id="iv-note-list" aria-label={t('批注列表', 'Notes list')}>
             <div className="iv-note-list-head">
-              <b>批注列表</b>
-              <span>{file?.notes.length ?? 0} 条</span>
-              <button type="button" className="iv-x" aria-label="关闭批注列表" onClick={() => setShowNoteList(false)}>✕</button>
+              <b>{t('批注列表', 'Notes list')}</b>
+              <span>{t('{count} 条', '{count}', { count: file?.notes.length ?? 0 })}</span>
+              <button type="button" className="iv-x" aria-label={t('关闭批注列表', 'Close notes list')} onClick={() => setShowNoteList(false)}>✕</button>
             </div>
             <div className="iv-note-list-body">
               {(file?.notes.length ?? 0) === 0 ? (
-                <div className="iv-note-list-empty">还没有批注。选中原文文字即可添加。</div>
+                <div className="iv-note-list-empty">{t('还没有批注。选中原文文字即可添加。', 'No notes yet. Select text in the passage to add one.')}</div>
               ) : [...(file?.notes ?? [])]
                 .sort((a, b) => a.para - b.para || a.start - b.start)
                 .map(n => (
@@ -525,16 +526,16 @@ export default function IntensiveView({ test, passageIdx, fromRecords, focusNote
                     type="button"
                     key={n.id}
                     className={`iv-note-list-item ${n.kind}`}
-                    title={`跳到第 ${n.para + 1} 段：${n.text}`}
+                    title={t('跳到第 {para} 段：{text}', 'Go to paragraph {para}: {text}', { para: n.para + 1, text: n.text })}
                     onClick={() => jumpToNote(n.id)}
                   >
                     <span className="iv-note-list-meta">
-                      <span className={`iv-chip ${n.kind}`}>{KIND_LABEL[n.kind]}</span>
-                      <small>第 {n.para + 1} 段</small>
+                      <span className={`iv-chip ${n.kind}`}>{kindLabel(n.kind)}</span>
+                      <small>{t('第 {para} 段', 'Paragraph {para}', { para: n.para + 1 })}</small>
                     </span>
                     <b>{n.text}</b>
                     <span className={`iv-note-list-preview${n.note ? '' : ' empty'}`}>
-                      {n.note || '还没有写批注'}
+                      {n.note || t('还没有写批注', 'No note written yet')}
                     </span>
                   </button>
                 ))}
@@ -556,9 +557,9 @@ export default function IntensiveView({ test, passageIdx, fromRecords, focusNote
             style={{ left: toolbar.x, top: toolbar.y }}
             onMouseDown={e => e.preventDefault()}
           >
-            <button onClick={() => createNote('word')}><i className="iv-swatch word" />单词</button>
-            <button onClick={() => createNote('sentence')}><i className="iv-swatch sentence" />句子</button>
-            <button type="button" className="iv-dict-lookup" onClick={lookupWord}>查词</button>
+            <button onClick={() => createNote('word')}><i className="iv-swatch word" />{t('单词', 'Word')}</button>
+            <button onClick={() => createNote('sentence')}><i className="iv-swatch sentence" />{t('句子', 'Sentence')}</button>
+            <button type="button" className="iv-dict-lookup" onClick={lookupWord}>{t('查词', 'Look up')}</button>
           </div>
         )}
       </div>

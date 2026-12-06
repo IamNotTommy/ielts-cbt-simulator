@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { WritingTask } from '../types';
 import { loadUiSettings, saveUiSettings } from '../lib/uiSettings';
+import { useI18n } from '../lib/i18n';
 
 export function countWords(t: string): number {
   return t.trim().split(/\s+/).filter(Boolean).length;
@@ -15,6 +16,7 @@ interface Props {
 /** 写作主界面：左题目右作答框，实时字数（规格第 4 章）。
  *  按 2026 机考真实行为：写作区同样禁复制、禁粘贴，不留开关。 */
 export default function WritingView({ task, text, onChange }: Props) {
+  const { t } = useI18n();
   const rootRef = useRef<HTMLDivElement>(null);
 
   /* 分栏比例拖拽（与阅读共用同一记忆值） */
@@ -70,7 +72,7 @@ export default function WritingView({ task, text, onChange }: Props) {
             ) : task.figureData?.columns?.length ? (
               <>
                 <div className="chart-title">
-                  {task.figureType === 'table' ? 'Table（题目所附数据表）' : `Figure: ${task.figureType ?? 'chart'}`}
+                  {task.figureType === 'table' ? t('Table（题目所附数据表）', 'Table (data supplied with the question)') : `Figure: ${task.figureType ?? 'chart'}`}
                 </div>
                 <table className="fig-table">
                   <thead>
@@ -89,7 +91,7 @@ export default function WritingView({ task, text, onChange }: Props) {
                   {task.figureType ? `Figure (${task.figureType})` : 'Average weekly housework hours, 2005 vs 2025'}
                 </div>
                 <div className="chart-placeholder">
-                  {task.figureType ? '本题包未附图形数据，请参照原卷图表作答' : '图表占位（演示内容，非真题）'}
+                  {task.figureType ? t('本题包未附图形数据，请参照原卷图表作答', 'No chart data is included in this pack; refer to the original figure') : t('图表占位（演示内容，非真题）', 'Figure placeholder (demo content, not an official test)')}
                 </div>
               </>
             )}
@@ -104,12 +106,12 @@ export default function WritingView({ task, text, onChange }: Props) {
         onKeyDown={onDividerKey}
         role="separator"
         aria-orientation="vertical"
-        aria-label="拖动或按左右方向键调整题目与写作区宽度，回车重置为 50%"
+        aria-label={t('拖动或按左右方向键调整题目与写作区宽度，回车重置为 50%', 'Drag or use Left/Right to resize the prompt and writing areas; Enter resets to 50%')}
         aria-valuenow={Math.round(split)}
         aria-valuemin={25}
         aria-valuemax={75}
         tabIndex={0}
-        title="拖动或按 ←/→ 调整宽度（回车重置 50%）"
+        title={t('拖动或按 ←/→ 调整宽度（回车重置 50%）', 'Drag or use ←/→ to resize; Enter resets to 50%')}
       />
 
       <div className="pane questions write-pane">
@@ -120,7 +122,7 @@ export default function WritingView({ task, text, onChange }: Props) {
           placeholder="Write your answer here…"
         />
         <div className={'wordcount' + (countWords(text) >= task.minWords ? ' reached' : '')}>
-          当前词数 <b>{countWords(text)}</b> / 建议最低 {task.minWords}
+          {t('当前词数', 'Word count')} <b>{countWords(text)}</b> / {t('建议最低 {count}', 'Recommended minimum {count}', { count: task.minWords })}
         </div>
       </div>
     </div>

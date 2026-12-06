@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../lib/i18n';
 import type { ReactNode } from 'react';
 import type { HighlightCls, HighlightRec, Passage } from '../types';
 import type { Segment } from '../hooks/highlight';
@@ -47,6 +48,7 @@ interface CtxLocal {
 
 /** 阅读主界面：左文章右题目 + 高亮/笔记（规格第 3 章） */
 export default function ReadingView(p: Props) {
+  const { t } = useI18n();
   const rootRef = useRef<HTMLDivElement>(null);
   const propsRef = useRef(p);
   propsRef.current = p;
@@ -320,12 +322,12 @@ export default function ReadingView(p: Props) {
         onKeyDown={onDividerKey}
         role="separator"
         aria-orientation="vertical"
-        aria-label="拖动或按左右方向键调整原文与题目宽度，回车重置为 50%"
+        aria-label={t('拖动或按左右方向键调整原文与题目宽度，回车重置为 50%', 'Drag or use Left/Right to resize the passage and question areas; Enter resets to 50%')}
         aria-valuenow={Math.round(split)}
         aria-valuemin={25}
         aria-valuemax={75}
         tabIndex={0}
-        title="拖动或按 ←/→ 调整宽度（回车重置 50%）"
+        title={t('拖动或按 ←/→ 调整宽度（回车重置 50%）', 'Drag or use ←/→ to resize; Enter resets to 50%')}
       />
 
       <div className="pane questions">

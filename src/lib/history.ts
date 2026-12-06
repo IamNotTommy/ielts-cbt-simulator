@@ -3,6 +3,7 @@
 import type { WritingGradeResult } from './llm';
 import type { QuestionType } from '../types';
 import { mirrorHistory } from './serverSync';
+import type { UiLanguage } from './uiSettings';
 
 /** 交卷后逐题明细的一行（全部题号，不只错题）。
  *  ⚠ you 取的是**判分函数**给出的"你的答案"（gradeReading 的 row.user），
@@ -32,7 +33,7 @@ export interface PracticeRecord {
   at: number;                 // 交卷时间戳
   testId: string;             // 对应题库里的题包 id（题包被删也能显示记录）
   testName: string;
-  scope: string;              // passage / reading / listening / lsection / writing / full
+  scope: string;              // passage / reading / listening / lsection / listeningReading / writing / full
   mode: string;               // reading / listening / writing
   durationSec: number;
   reading?: SkillScore;
@@ -141,13 +142,25 @@ export function fmtDuration(sec: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(ss)}` : `${m}:${pad(ss)}`;
 }
 
-/** 科目/范围的中文名 */
-export function scopeName(scope: string, testHasListening?: boolean): string {
+export function scopeName(scope: string, testHasListening?: boolean, language: UiLanguage = 'zh'): string {
+  if (language === 'en') {
+    switch (scope) {
+      case 'passage': return 'Single Reading passage';
+      case 'reading': return 'Full Reading test';
+      case 'listening': return 'Listening';
+      case 'lsection': return 'Single Listening section';
+      case 'listeningReading': return 'Listening + Reading';
+      case 'writing': return 'Writing';
+      case 'full': return testHasListening ? 'Full test (Listening + Reading + Writing)' : 'Full test (Reading + Writing)';
+      default: return scope;
+    }
+  }
   switch (scope) {
     case 'passage': return '阅读单篇';
     case 'reading': return '阅读整卷';
     case 'listening': return '听力';
     case 'lsection': return '听力单节';
+    case 'listeningReading': return '听力+阅读';
     case 'writing': return '写作';
     case 'full': return testHasListening ? '全套（听力+阅读+写作）' : '整套（阅读+写作）';
     default: return scope;

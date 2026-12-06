@@ -20,8 +20,8 @@
 
 到 [Releases](https://github.com/IamNotTommy/ielts-cbt-simulator/releases/latest) 下载：
 
-- **Windows 10/11**：`ielts-cbt-simulator-v2.0.3.exe`，单文件，无需安装 Node；双击即运行。
-- **macOS 10.15+**：`ielts-cbt-simulator-2.0.3-mac.zip`，解压后双击 `启动模拟器.command`。
+- **Windows 10/11**：`ielts-cbt-simulator-v2.2.0.exe`，单文件，无需安装 Node；双击即运行。
+- **macOS 10.15+**：`ielts-cbt-simulator-2.2.0-mac.zip`，解压后双击 `启动模拟器.command`。
   macOS 通常自带 Python 3；如果没有，先运行 `xcode-select --install`。首次打开如被拦截，
   右键 `.command` → 打开，或先运行 `解除隔离.command`。详见 [`mac/README.md`](mac/README.md)。
 
@@ -49,6 +49,7 @@
 - **学习分析**：整卷 Band 趋势、正确率趋势、题型正确率、写作四维、错题状态；低正确率题型可跳复盘。
 - **统一搜索**：题库、练习记录、词汇与批注。
 - **全量备份/恢复**：ZIP 导出/预检/合并/完整替换；默认不含 API Key 与模型配置。
+- **界面与无障碍**：Google Material Design 3 风格工作台、全窗口拖拽导入题包、简体中文 / English 双语界面即时切换、三种对比度配色（白底黑字 / 黑底白字 / 黑底黄字）、字号与屏幕亮度调节；进入正式考试后完整保留还原度优先的真实机考布局。
 
 > 错题复盘：筛选 → 同组重做 → 提交后查看本次/上次/标准答案，再标注错因与掌握状态。
 >
@@ -105,7 +106,7 @@ powershell -ExecutionPolicy Bypass -File .\build-launcher.ps1 -Dist ..\dist -Out
 ```bash
 npm run build
 bash mac/build-mac.sh
-# 输出 mac-dist/ielts-cbt-simulator-2.0.3-mac.zip
+# 输出 mac-dist/ielts-cbt-simulator-2.2.0-mac.zip
 ```
 
 Mac 版不使用 exe：`mac/launcher.py` 用 Python 3 标准库提供同样的静态文件与 `/api/*` 接口，
@@ -118,7 +119,8 @@ src/
   components/         界面（做题、成绩、精读、精听、复盘、分析、词汇、搜索、数据管理）
   lib/                数据层（存储、判分、同步、备份、SRS、分析、写作历史）
   prompts/            题包抽取提示词
-  styles/app-v2.css   v2.0 新增界面样式（as-/sr-/wh-/rv-/vc-/an-/dm-/gs- 前缀）
+  styles/app-v2.css     v2.0 学习面板基础样式（as-/sr-/wh-/rv-/vc-/an-/dm-/gs- 前缀）
+  styles/google-m3.css  v2.2 Google Material Design 3 工作台与深色/高对比主题样式
 launcher/             C# 单文件启动器与编译脚本
 mac/                  macOS 启动器（Python 3）、.command 入口与打包脚本
 docs/
@@ -126,7 +128,7 @@ docs/
   PACK_FORMAT.md       题包格式、字段说明与制作指南
   design/             功能实施规格与 UI 方案（历史设计文档）
   screenshots/        README 截图
-CHANGELOG.md          v1.5 → v2.0 变更记录
+CHANGELOG.md          v1.5 → v2.2 变更记录
 ```
 
 ## 题包

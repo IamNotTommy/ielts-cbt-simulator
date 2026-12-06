@@ -792,14 +792,108 @@ textarea:focus-visible,
   .gs-panel { animation: none !important; }
 }
 
-/* 1280×720 等矮窗口：压缩开始弹窗，保证「开始练习」按钮首屏可见 */
-@media (max-height: 760px) and (min-width: 900px) {
-  .start-modal { padding: 16px 26px; }
-  .start-modal h2 { margin-bottom: 6px; }
-  .start-sub { margin-bottom: 6px; }
-  .start-group { margin: 9px 0 4px; padding-bottom: 2px; }
-  .start-modal .scope-opt { padding: 6px 12px; }
-  .start-modal .row { margin: 7px 0; }
-  .start-summary { margin-top: 8px; padding: 6px 10px; }
-  .start-modal .affil-note { margin-top: 6px; }
+
+/* ---------------- 深色配色：共用表面、文字与控件 ---------------- */
+body.scheme-wob,
+body.scheme-yob {
+  color-scheme: dark;
+  --v2-ink: #f1f3f5;
+  --v2-text: #dee2e6;
+  --v2-muted: #adb5bd;
+  --v2-rule: #3a3b40;
+  --v2-surface: #232529;
+  --v2-subtle: #1b1c20;
+  --v2-danger: #ff8a94;
+  --v2-success: #8fd6a9;
+  --v2-warning: #ffd43b;
+  --home-ink: #f1f3f5;
+  --home-slate: #ced4da;
+  --home-slate-2: #adb5bd;
+  --home-rule: #3a3b40;
+  --home-red-soft: #38262b;
+}
+body.scheme-wob,
+body.scheme-yob { background: #16171a; }
+body.scheme-yob {
+  --v2-ink: #ffd43b;
+  --v2-text: #ffe066;
+  --v2-muted: #e8d99a;
+  --home-ink: #ffd43b;
+  --home-slate: #e8d99a;
+  --home-slate-2: #d8c98c;
+  --home-red-soft: #393215;
+}
+
+:is(body.scheme-wob, body.scheme-yob) :is(.rv-center, .vc-wrap, .an-wrap, .dm-wrap, .rv-view) {
+  background: var(--v2-subtle);
+  color: var(--v2-text);
+}
+:is(body.scheme-wob, body.scheme-yob) :is(.as-card, .rv-row, .rv-top, .gs-panel) {
+  background: var(--v2-surface);
+  color: var(--v2-text);
+}
+:is(body.scheme-wob, body.scheme-yob) :is(
+  .as-secondary, .as-danger, .hero-btn, .sr-chip, .sr-back,
+  .result-filters button, .rec-filters button, .rec-filters select,
+  .gs-input, .wh-rev-tasks button, .wh-compare-tabs button,
+  .rv-causes button, .fc-rate, .an-tabs button, .an-review-stats button
+) {
+  background: var(--v2-surface);
+  border-color: var(--v2-rule);
+  color: var(--v2-text);
+}
+:is(body.scheme-wob, body.scheme-yob) :is(
+  .as-secondary:hover:not(:disabled), .as-danger:hover, .hero-btn:hover,
+  .gs-item.on, .gs-item:hover, .vc-row-main:hover
+) {
+  background: #2b2e33;
+  color: var(--v2-ink);
+}
+:is(body.scheme-wob, body.scheme-yob) :is(.wh-essay, .wh-diff-task td) {
+  background: var(--v2-subtle);
+}
+:is(body.scheme-wob, body.scheme-yob) :is(
+  .rv-filters select, .an-filters select, .wh-rev-bar select, .wh-editor
+) {
+  background: var(--v2-surface);
+  border-color: var(--v2-rule);
+  color: var(--v2-text);
+}
+:is(body.scheme-wob, body.scheme-yob) .home-nav button em {
+  background: #b0243a;
+  color: #fff;
+}
+:is(body.scheme-wob, body.scheme-yob) .sr-chips.warn .sr-chip {
+  background: #3d3013;
+  border-color: #6b531d;
+  color: #ffd43b;
+}
+:is(body.scheme-wob, body.scheme-yob) .sr-chips.flag .sr-chip {
+  background: #1d2a38;
+  border-color: #35516e;
+  color: #bfe3f8;
+}
+:is(body.scheme-wob, body.scheme-yob) .rv-status-tag.pending {
+  background: #3d252b;
+}
+:is(body.scheme-wob, body.scheme-yob) .rv-status-tag.learning {
+  background: #3d3013;
+}
+:is(body.scheme-wob, body.scheme-yob) .rv-status-tag.mastered {
+  background: #1c2b22;
+}
+:is(body.scheme-wob, body.scheme-yob) .vc-missing {
+  background: #3d3013;
+  border-color: #6b531d;
+}
+:is(body.scheme-wob, body.scheme-yob) .dm-result {
+  background: #1c2b22;
+  border-color: #33523e;
+}
+:is(body.scheme-wob, body.scheme-yob) .dm-warn {
+  background: #3d252b;
+  border-color: #6f3942;
+}
+:is(body.scheme-wob, body.scheme-yob) .recharts-cartesian-axis-tick-value {
+  fill: var(--v2-muted);
 }
